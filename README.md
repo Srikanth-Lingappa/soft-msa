@@ -4,7 +4,7 @@
 
 **[Open in your browser](https://srikanth-lingappa.github.io/soft-msa/)**
 
-Open `index.html` in a browser, drop in an aligned FASTA / Clustal / Stockholm file, and get a clean, soft-coloured MSA figure with conservation tracks, a phylogenetic tree, structure annotations and one-click SVG / PNG export.
+Or download and open `index.html` in a browser, drop in an aligned FASTA / Clustal / Stockholm file, and get a clean, soft-coloured MSA figure with conservation tracks, a phylogenetic tree, structure annotations and one-click SVG / PNG export.
 
 > **Status: beta (v0.1).** The browser viewer is feature-complete and tested. A Colab notebook version is planned (see [Roadmap](#roadmap)). Bug reports and feature requests are welcome.
 
