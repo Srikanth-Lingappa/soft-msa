@@ -2,7 +2,7 @@
 
 **Publication-quality multiple sequence alignment figures, in a single HTML file. No install, no server, no upload.**
 
-**[Open in your browser](https://srikanth-lingappa.github.io/sodt-msa/)**
+**[Open in your browser](https://srikanth-lingappa.github.io/soft-msa/)**
 
 Open `index.html` in a browser, drop in an aligned FASTA / Clustal / Stockholm file, and get a clean, soft-coloured MSA figure with conservation tracks, a phylogenetic tree, structure annotations and one-click SVG / PNG export.
 
