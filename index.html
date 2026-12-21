@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSA viewer</title>
+<style>
+:root{--bg:#F6F5FA;--panel:#fff;--ink:#2E3550;--muted:#8089A0;--line:#E6E8F1;--acc:#E8647F;--accsoft:#FBE3E9;--chip:#EEF0F7}
+@media(prefers-color-scheme:dark){:root{--bg:#171A26;--panel:#1F2333;--ink:#E4E7F2;--muted:#8D96B0;--line:#2D3248;--acc:#F0788F;--accsoft:#3A2430;--chip:#2A2F45}}
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:flex;height:100vh}
+#side{width:380px;min-width:380px;background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:14px 16px 60px}
+#main{flex:1;overflow:auto;padding:0 18px 18px;position:relative}
+h1{font-size:16px;margin:0 0 2px}h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;padding:10px 0 6px;cursor:pointer;user-select:none}
+details{border-top:1px solid var(--line);margin-top:8px}summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+summary h2::after{content:"▾";float:right}details:not([open]) summary h2::after{content:"▸"}
+label{display:flex;align-items:center;gap:8px;margin:5px 0;justify-content:space-between}label>span{color:var(--ink);flex:1}
+label.chk{justify-content:flex-start}label.chk span{flex:none}
+input[type=range]{width:150px;accent-color:var(--acc)}input[type=number],input[type=text],select,textarea{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;width:150px}
+textarea{width:100%;min-height:64px;resize:vertical;font:12px ui-monospace,Menlo,monospace}input[type=checkbox]{accent-color:var(--acc);width:15px;height:15px}input[type=color]{width:42px;height:26px;border:1px solid var(--line);border-radius:8px;padding:1px;background:none}
+.val{width:36px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+button{font:inherit;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;cursor:pointer}button.p{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}button:hover{filter:brightness(.97)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.st{margin:6px 0;font-size:12px}.ok{color:#1D8F63}.err{color:#C0334D}
+#seqs{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--bg)}#seqs label{margin:2px 0;justify-content:flex-start}
+#stage{display:inline-block;border-radius:14px;box-shadow:0 2px 18px rgba(60,60,110,.10);line-height:0;margin-top:14px}#stage.transp{background-color:#fff;background-image:linear-gradient(45deg,#d9dbe6 25%,transparent 25%,transparent 75%,#d9dbe6 75%),linear-gradient(45deg,#d9dbe6 25%,transparent 25%,transparent 75%,#d9dbe6 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+#stage svg{display:block;max-width:none;cursor:crosshair}
+.empty{color:var(--muted);padding:60px;text-align:center;line-height:1.7}.hint{color:var(--muted);font-size:11.5px;margin:4px 0}
+#bar{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;background:var(--bg);flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--chip);border-radius:11px;padding:3px}.seg button{border:0;background:none;padding:6px 14px;border-radius:9px;font-weight:600;color:var(--muted)}.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 4px rgba(60,60,110,.15)}
+.zoom{display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+#msg{color:#C0334D;font-size:12.5px;flex:1}
+#inspect{position:fixed;right:22px;bottom:22px;width:310px;max-height:62vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(40,40,90,.22);padding:12px 14px;display:none;z-index:20;font-size:12.5px;line-height:1.45}
+#inspect h3{margin:0 0 4px;font-size:13px}#inspect .x{position:absolute;right:10px;top:8px;cursor:pointer;color:var(--muted);border:0;background:none;font-size:16px;padding:0}
+#inspect .bar{display:flex;align-items:center;gap:6px;margin:2px 0}#inspect .bar i{display:block;height:9px;border-radius:5px}#inspect .bar b{width:22px;font-family:ui-monospace,Menlo,monospace}#inspect .sub{color:var(--muted)}
+#tip{position:fixed;pointer-events:none;background:#232842;color:#fff;font-size:11.5px;padding:4px 8px;border-radius:7px;display:none;z-index:30;white-space:nowrap}
+#hits{max-height:150px;overflow:auto;font:11.5px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;padding:4px 8px;margin-top:6px}#hits div{cursor:pointer;padding:1px 0}#hits div:hover{color:var(--acc)}
+@media(max-width:800px){body{flex-direction:column;height:auto}#side{width:100%;min-width:0}}
+#busy,#notice{position:fixed;inset:0;background:rgba(20,22,40,.35);z-index:50;align-items:center;justify-content:center;backdrop-filter:blur(2px)}#busy>div,#notice>div{background:var(--bg);color:var(--ink,inherit);padding:16px 22px;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.25);font-size:14px;display:flex;gap:12px;align-items:center}
+.spin{width:16px;height:16px;border-radius:50%;border:3px solid var(--line);border-top-color:#E8607F;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.needbox{max-width:560px;margin:60px auto;padding:22px 26px;border-radius:16px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 40px rgba(0,0,0,.08)}.needbox h3{margin:0 0 8px}.needbox p{font-size:13.5px;line-height:1.55}.needbox .row{margin-top:14px}
+</style></head><body>
+<div id="side">
+<h1>MSA viewer</h1><div class="hint">Aligned FASTA · Clustal · Stockholm. Everything runs in your browser; nothing is uploaded.</div>
+<details open><summary><h2>1 · Data</h2></summary>
+<div class="row"><input type="file" id="file" style="display:none"><button class="p" onclick="file.click()">Upload file</button><button id="demo">Load demo</button></div>
+<textarea id="paste" placeholder="…or paste an aligned alignment here"></textarea>
+<div class="row"><button id="loadPaste">Load pasted text</button></div><div class="hint">Limits: up to 5,000 sequences · MSA views show 100 sequences at a time (more on request) · trees up to 2,000.</div><div id="status" class="st"></div></details>
+<details><summary><h2>2 · Sequences</h2></summary>
+<label><span>Reference</span><select id="ref"></select></label>
+<label><span>Order rows</span><select id="order"><option>Identity to reference</option><option>Tree order</option><option>Input order</option><option>Name (A–Z)</option></select></label>
+<label class="chk"><input type="checkbox" id="refFirst" checked><span>Show reference first</span></label>
+<label><span>Max name length (0 = full)</span><input type="number" id="nameLen" value="0" min="0" max="80"></label>
+<div class="hint">Show sequences</div><input type="text" id="seqFilter" placeholder="filter names…" style="width:100%;margin:3px 0"><div id="seqs"></div>
+<div class="row"><button id="allOn">All</button><button id="allOff">None</button></div>
+<div class="row" style="align-items:center"><span style="font-size:13px">Show first</span><input type="number" id="topNv" value="100" min="2" style="width:72px"><span style="font-size:13px">sequences</span><button class="p" id="topN">Apply</button></div><div class="hint" id="bigHint"></div></details>
+<details><summary><h2>3 · Columns &amp; filters</h2></summary>
+<label><span>From column</span><input type="number" id="c0" value="1" min="1"></label><label><span>To column</span><input type="number" id="c1" value="9999" min="1"></label>
+<label><span>Hide columns with gaps &gt; %</span><input type="number" id="hideGappy" value="100" min="0" max="100"></label>
+<label class="chk"><input type="checkbox" id="hideRefGaps"><span>Hide columns where reference has a gap</span></label>
+<label><span>Show only columns that are</span><select id="colFilter"><option value="all">all columns</option><option value="ident">identical</option><option value="cons">identical or similar</option><option value="var">variable (not identical)</option><option value="diffref">different from reference</option><option value="gs">group-specific (any)</option></select></label>
+<label><span>…plus context columns each side</span><input type="number" id="ctx" value="0" min="0" max="20"></label>
+<label><span>Numbering</span><select id="numbering"><option value="reference">reference residues</option><option value="alignment">alignment columns</option></select></label>
+<label><span>Number every</span><input type="number" id="tick" value="10" min="1" max="100"></label>
+<label><span>Columns per line</span><input type="range" id="perLine" min="20" max="200" step="10" value="60"><b class="val" id="perLine_v"></b></label>
+<label><span>Cell size</span><input type="range" id="cell" min="12" max="34" step="1" value="18"><b class="val" id="cell_v"></b></label></details>
+<details open><summary><h2>4 · Colours</h2></summary>
+<label><span>Colour mode</span><select id="mode"><option value="cons">Conservation (identical / similar)</option><option value="chem">Chemistry (per residue)</option><option value="ref">Identity to reference</option><option value="grad">Conservation gradient</option></select></label>
+<label><span>Palette</span><select id="palette"></select></label>
+<label><span>Background</span><select id="bg"><option value="soft">soft</option><option value="white">plain (white / black)</option><option value="none">transparent</option></select></label>
+<label><span>Figure theme</span><select id="theme"><option value="light">light</option><option value="dark">dark</option></select></label>
+<label><span>Identical ≥ fraction</span><input type="range" id="idThr" min="0.5" max="1" step="0.01" value="1"><b class="val" id="idThr_v"></b></label>
+<label><span>Similar: BLOSUM ≥</span><input type="range" id="simThr" min="-1" max="3" step="0.1" value="1"><b class="val" id="simThr_v"></b></label>
+<label><span>Conservation rule</span><select id="classMode"><option value="blosum">Threshold (identity / BLOSUM62)</option><option value="clustal">Clustal-style groups (* : .)</option></select></label>
+<label class="chk"><input type="checkbox" id="strict"><span>Strict: any gap breaks conservation</span></label>
+<label class="chk"><input type="checkbox" id="symRow"><span>Clustal symbol row (* : .) under blocks</span></label>
+<label><span>Min. non-gap fraction</span><input type="range" id="minOcc" min="0" max="1" step="0.05" value="0.5"><b class="val" id="minOcc_v"></b></label>
+<label><span>Score</span><select id="metric"><option value="id">Identity</option><option value="sim">Similarity (BLOSUM62)</option><option value="bits">Information (bits)</option></select></label>
+<label class="chk"><input type="checkbox" id="scaleOcc" checked><span>Scale score by occupancy</span></label>
+<label class="chk"><input type="checkbox" id="useCustom"><span>Custom colours:</span></label>
+<div class="row">identical <input type="color" id="cId" value="#E8647F"> similar <input type="color" id="cSim" value="#F8C3CF"> accent <input type="color" id="cAcc" value="#E8647F"></div></details>
+<details><summary><h2>5 · Residues</h2></summary>
+<label class="chk"><input type="checkbox" id="letters" checked><span>Show residue letters</span></label>
+<label class="chk"><input type="checkbox" id="dots"><span>Dots for residues identical to reference</span></label>
+<label><span>Tile roundness</span><input type="range" id="round" min="0" max="0.5" step="0.05" value="0.35"><b class="val" id="round_v"></b></label>
+<label><span>Gaps</span><select id="gapStyle"><option value="dash">dash</option><option value="blank">blank</option></select></label>
+<label class="chk"><input type="checkbox" id="frames" checked><span>Outline blocks of conserved columns</span></label>
+<label class="chk"><input type="checkbox" id="dim" checked><span>Dim non-conserved letters</span></label></details>
+<details open><summary><h2>6 · Tracks</h2></summary>
+<div class="hint">Overview curve, bars, logo, property tracks and consensus are calculated from the sequences chosen under “Statistics computed from” (Groups &amp; statistics; default: all sequences in the file), not only the rows drawn. The figure header states which.</div>
+<label class="chk"><input type="checkbox" id="overview" checked><span>Overview curve + class band</span></label>
+<label class="chk"><input type="checkbox" id="bar" checked><span>Conservation bars</span></label>
+<label class="chk"><input type="checkbox" id="logo"><span>Sequence logo</span></label>
+<label class="chk"><input type="checkbox" id="hydro"><span>Hydrophobicity (Kyte–Doolittle)</span></label>
+<label class="chk"><input type="checkbox" id="charge"><span>Net charge</span></label>
+<label class="chk"><input type="checkbox" id="gapsTrk"><span>Gap fraction</span></label>
+<label class="chk"><input type="checkbox" id="burial"><span>Burial (from PDB)</span></label>
+<label><span>Smoothing window (property tracks)</span><input type="range" id="hydroWin" min="1" max="15" step="2" value="1"><b class="val" id="hydroWin_v"></b></label>
+<label class="chk"><input type="checkbox" id="cons" checked><span>Consensus row</span></label>
+<label class="chk"><input type="checkbox" id="groupCons"><span>Per-group consensus rows</span></label>
+<label class="chk"><input type="checkbox" id="pid" checked><span>% identity to reference</span></label>
+<label class="chk"><input type="checkbox" id="lenCol"><span>Length and gap % per sequence</span></label></details>
+<details><summary><h2>7 · Annotations &amp; structure</h2></summary>
+<div class="hint">Secondary structure (reference numbering) e.g. <code>helix 12-22; strand 26-31</code> or a DSSP string</div><textarea id="ss"></textarea>
+<div class="hint">Domains / motifs e.g. <code>N-term 1-40; Core 70-110 #7FB5E6</code></div><textarea id="dom"></textarea>
+<div class="hint">Mark positions e.g. <code>15, 74-75, 137</code></div><textarea id="marks" style="min-height:40px"></textarea>
+<div class="hint"><b>Structure (PDB file)</b> gives secondary structure, ligand contacts and burial.</div>
+<div class="row"><input type="file" id="pdbFile" style="display:none"><button onclick="pdbFile.click()">Load PDB…</button><button id="pdbClear">Clear</button></div>
+<div id="pdbStatus" class="st hint">No structure loaded.</div>
+<label><span>Chain</span><select id="pdbChain"></select></label>
+<label class="chk"><input type="checkbox" id="pdbSS" checked><span>Use structure secondary structure</span></label>
+<label class="chk"><input type="checkbox" id="pdbContacts" checked><span>Mark ligand-contact residues</span></label>
+<label><span>Contact distance (Å)</span><input type="number" id="pdbDist" value="4.5" min="2" max="10" step="0.5"></label></details>
+<details><summary><h2>8 · Groups &amp; statistics</h2></summary>
+<div class="hint">One group per line: <code>Name: pattern1, pattern2 #hex</code>. Patterns match sequence names (text or <code>/regex/</code>).</div><textarea id="groups"></textarea>
+<label><span>…or group automatically by</span><select id="autoGroup"><option value="none">none</option><option value="prefix">name prefix (before _ | space)</option><option value="suffix">name suffix (after last _ | space)</option></select></label>
+<label><span>Statistics computed from</span><select id="statsScope"><option value="file">all sequences in the file</option><option value="shown">only the shown sequences</option></select></label>
+<label><span>Group-conserved ≥ fraction</span><input type="range" id="specThr" min="0.6" max="1" step="0.01" value="0.9"><b class="val" id="specThr_v"></b></label>
+<label class="chk"><input type="checkbox" id="specMark"><span>Mark group-specific columns (◆)</span></label></details>
+<details><summary><h2>9 · Phylogenetic tree</h2></summary>
+<div class="hint">Choose what to show and export with <b>MSA / Tree / MSA + Tree</b> at the top of the preview.</div>
+<label><span>Tree sequences (tree-only view)</span><select id="treeScope"><option value="all">all sequences in the file</option><option value="shown">only the shown sequences</option></select></label>
+<label><span>Tree source</span><select id="treeSrc"><option value="nj">Neighbour-joining</option><option value="upgma">UPGMA</option><option value="newick">Pasted Newick</option></select></label>
+<label><span>Distance</span><select id="treeDist"><option value="corr">corrected (Poisson / Jukes–Cantor)</option><option value="p">p-distance</option></select></label>
+<label><span>Root</span><select id="treeRoot"><option value="mid">midpoint</option><option value="ref">reference as outgroup</option></select></label>
+<label><span>Bootstrap replicates</span><select id="boot"><option>0</option><option>50</option><option>100</option><option>200</option><option>500</option></select></label>
+<div class="hint">Newick text (used when source is “Pasted Newick”)</div><textarea id="nwk" style="min-height:48px"></textarea>
+<div class="row"><input type="file" id="nwkFile" style="display:none"><button onclick="nwkFile.click()">Load Newick file…</button></div>
+<label><span>Layout</span><select id="treeLayout"><option value="rect">rectangular</option><option value="circ">circular (tree-only)</option></select></label>
+<label><span>Branch lengths</span><select id="treePhylo"><option value="phylogram">phylogram</option><option value="cladogram">cladogram</option></select></label>
+<label class="chk"><input type="checkbox" id="ladder" checked><span>Ladderize</span></label>
+<label class="chk"><input type="checkbox" id="treeColor" checked><span>Colour branches by group</span></label>
+<label class="chk"><input type="checkbox" id="treeDots" checked><span>Tip dots</span></label>
+<label class="chk"><input type="checkbox" id="nodeDots"><span>Node dots</span></label>
+<label class="chk"><input type="checkbox" id="treeSupport" checked><span>Bootstrap values</span></label>
+<label><span>Show support ≥</span><input type="number" id="supThr" value="50" min="0" max="100"></label>
+<label class="chk"><input type="checkbox" id="treeScale" checked><span>Scale bar</span></label>
+<label class="chk"><input type="checkbox" id="tipPid"><span>Identity-to-reference bars at tips (tree-only)</span></label>
+<label><span>Tree width, with MSA (px)</span><input type="range" id="treeW" min="100" max="500" step="10" value="190"><b class="val" id="treeW_v"></b></label>
+<label><span>Tree width, tree-only (px)</span><input type="range" id="treeW2" min="300" max="1400" step="20" value="700"><b class="val" id="treeW2_v"></b></label>
+<label><span>Tip spacing, tree-only (px)</span><input type="range" id="tipSp" min="14" max="44" step="1" value="26"><b class="val" id="tipSp_v"></b></label>
+<label><span>Branch width</span><input type="range" id="branchW" min="1" max="4" step="0.5" value="2"><b class="val" id="branchW_v"></b></label>
+<div class="row"><button id="dNwk">Download Newick</button></div><div id="treeStatus" class="st hint"></div></details>
+<details><summary><h2>10 · Search motifs</h2></summary>
+<label><span>Syntax</span><select id="sSyntax"><option value="re">regular expression</option><option value="prosite">PROSITE pattern</option></select></label>
+<label><span>Pattern</span><input type="text" id="sPat" placeholder="regex: G.G..GK[ST]   PROSITE: G-x-G-x(2)-G-K-[ST]"></label>
+<label><span>Search in</span><select id="sIn"><option value="all">all shown sequences</option><option value="ref">reference only</option></select></label>
+<div id="sStatus" class="st hint"></div><div id="hits" style="display:none"></div></details>
+<details><summary><h2>11 · Variants vs reference</h2></summary>
+<label><span>Sequence</span><select id="varSeq"></select></label>
+<textarea id="varOut" readonly style="min-height:110px"></textarea>
+<div class="row"><button id="dVar">Download variants CSV</button></div></details>
+<details open><summary><h2>12 · Export &amp; figure</h2></summary>
+<label><span>Title</span><input type="text" id="title" value="Multiple sequence alignment"></label>
+<label><span>Subtitle (right)</span><input type="text" id="subtitle"></label>
+<label><span>Label font</span><select id="fontUi"><option value="sans">System sans</option><option value="arial">Arial / Helvetica</option><option value="serif">Georgia (serif)</option><option value="mono">Monospace</option></select></label>
+<label><span>Residue font</span><select id="fontLet"><option value="mono">Monospace</option><option value="courier">Courier New</option><option value="arial">Arial / Helvetica</option></select></label>
+<label><span>Figure width (mm, 0 = natural)</span><input type="number" id="widthMM" value="0" min="0" max="2000"></label>
+<label><span>PNG scale (px per unit)</span><select id="scale"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<label><span>PNG dpi (used with mm width)</span><select id="dpi"><option>150</option><option selected>300</option><option>600</option></select></label>
+<div class="row"><button class="p" id="dSVG">Download SVG</button><button class="p" id="dPNG">Download PNG</button></div>
+<div class="row"><button id="dCSV">Column table (CSV)</button><button id="saveSet">Save settings…</button><button id="loadSet">Load settings…</button><input type="file" id="setFile" style="display:none" accept=".json"></div>
+<label class="chk"><input type="checkbox" id="setData" checked><span>Include data (alignment, tree, PDB) in settings file</span></label></details>
+</div>
+<div id="main"><div id="bar"><div class="seg" id="viewSeg"><button data-v="msa" class="on">MSA</button><button data-v="tree">Tree</button><button data-v="both">MSA + Tree</button><button data-v="ov">Overview</button></div><div id="msg"></div><div class="zoom">zoom <input type="range" id="zoom" min="30" max="200" value="100" style="width:110px"><b id="zoom_v" class="val" style="width:42px">100%</b></div></div><div id="out"></div><div id="notice" style="display:none"><div style="max-width:520px;display:block"><h3 style="margin:0 0 8px">Large alignment loaded</h3><div id="noticeBody" style="font-size:13.5px;line-height:1.55"></div><div style="text-align:right;margin-top:14px"><button class="p" id="noticeOk">Got it</button></div></div></div><div id="busy" style="display:none"><div><span class="spin"></span><b id="busyT">Working…</b></div></div></div>
+<div id="inspect"><button class="x" onclick="inspect.style.display='none';SEL={col:null,row:null};applySel()">×</button><div id="inspectBody"></div></div><div id="tip"></div>
+<script>
+const DEMO=`>Hsap_PRT1
+GHRNRWHGTCYGERGAGAAGKTYGYATDCCHIYARMPWDTILSAWRKQVDDMETLAAFEGERPPAQQHHWPPDEADHWELMAQEFIEACRYKVHRFHKFPEEQHAHWSAHGINWECFIPRKWMLPMDNPWIAYCPNGGPHWFDGVLIYIHGVHPSYDQCEECTKIPKQYFLTGVAICVWDDYHHAIKQEI
+>Mmus_PRT1
+GTRNIWHGTCYGERGAGAAGKTYGYATDCCHIYARMPWDTILSCNRVICDDMETLAAFEGLHPPAQHHHTPPDEADHWELMAQEFIEACRYKVHRRHKSDEEQHAKWSAHGGQWECFIPRWWMCPMFEPWIAYCPNGGPHWFDGVLIYIHGVHPSYDQCEECTKIPKQQFPTGVAICVWDIVIHAIKPRI
+>Xtro_PRT1
+GTRNRPHPTNYGERGAGAAGKTYGYATDCCHIYARMPWDTIMSAWRKQVDDMTTLAAFEGERPPAQHTHWPPDESDHWELMAQEFIEACRYKVHRFPGFPEEQHAKWSAHDINWECFICRAWMLSMDEHWIAYCPNGGPHWFDGVLIYIHVVVPSYDQCEECTKIPKQYYLTGVAICVWDDVHHAIKQRI
+>Drer_PRT1a
+YTRKRWHGTCYHERGAGAAGKTYGYWTDCCHIYARMPWDTILSAWRKDVDDMETLAAFEGGRPPAQAHHWPPDEADHLEMMAQEFIEACRYKVHRFHKFA--------NTGINWECFIPRAWMLPFDEPWIAYCPNGGPHWFDGVLIYITGVHPSYDQCEECTKIPKPYFNTPVYICVWDDRHHAIKQCI
+>Drer_PRT1b
+MVCRTAFLNSWTERGAQAAGKTYGYATDCCHIYARMRWHTQLFAWRKQTNHMIVLYDEHPECRERNYCCRPPDEADHWELMADEFIEACRSGVHRQHGME--------ASGQYWYIPYRKKMMLPDDDHYIAYCPNGGPHWFPGFLIYIHIVHPSYDQCEECTKIPGQYSLTGYECFRQYWKTHLDEQTI
+>Dmel_Prt
+DVQRTAFLNEWTERGAQAAGKTFGYATDCCHIYARMRWHTQLVAWRKQTD-----------CRENNYCCQPPDEADHWELMAQEFIEACRSGVHRQHGFENPSYFKPHASGPYWDIPHRKMMMLPDDDHYIAYCPNGGPHWFPGFLIYIHIVHPGYDQCEECTKIPSQYSLTKYECFRQYWKTHLDNQTI
+>Cele_prt-2
+NVFHTAFHNSWTERGAQAAGKTYGYATDCCHIYARMRWHTQLFN-----------AWENPEDQERNYCCTPPDEADHWELMAQEFIEACRSGVHRQHGMETCLKACGLASGPDWPIPHRIKMMLPDDDFRIAYCPNGGPHWFPGFLIYIHIVHPSYDQCEECTKIPEQYSDTDSECFRMYFKTHLDEQTD
+>Atha_PRT_like
+MVQMEAFLNSWIERGAQAAGKTYGYATDCCHIYARMRWHTQLFAACKQT--------------ETNYCCRPPDEADSWELMASEFIEACRSGVHRQWGMENPQKAKPLASGHYWYIIHRKKSMLPTDDHYIAYCPNGGPHWFPGFLIYIHKVHPSYDQCEECTKIPKQYSLTGYECFRQYWVTHWDEQTI
+>Scer_Prt1p
+---------CYKERGAGAAGKTYGYATDCCHIYARMRWHTILSNDRVWVDKWLSLADFMERLPDALHTNSPPDEADHWELMAQEFIEQCRSGVHRFQIQPRMQWAKWQANGPYWECFHHQAGMGPLCDHFIAYCPNEGPHWFPGFLIYIHGVHPSYDQCEECTKINKIYSLTQDGHTYVLDFHKADKQWI
+>Spom_prt1
+----------YGERGAGAAGKTYGYATDCCHIYARMRWHTKFSNDRVWVDKMLYGEDFMERLPDALHTNSPPDELDHWELMAQEFIEQCRSGVHRFQILPREFFAKWLANGGIWRCFHRQHGMGVLCHHFIAYCPNEGPHWFPGFLIYIHGVHPSYDQCEECTKIPKIYSLTSDKATYVWDFHAADKQCC
+>Ecol_YfaP
+-----------KERGAGAAGKTYGYATDCCHIYLRMRWWTILSNDCVWVDGMLYLAQFMERLPDALHTPSPPDEADHWELMAQEFIEQCRSGVHRFQIQPRMQFAKWLANHYCWECNHEQKGMGPACWDNIAYCPNEGPHWFPGFLISIHGVHPSYDQCEECTKIPKIEPLTQDG---------------
+>Bsub_YqeK
+-----------SERGAGAAGKTYGYATDCCHIYARMRWHTIESNDRVDYDTMLYLADFMERLPDALHTNSPPDEADHWELMAQEFIEQCRSGVHRFQIEPYMQFAKWLAYGPYDECYMRQAGMGPLTDHFIAYCPNEGPHWFPGFLIYIHGVHPSYDQCEECTKIPKIYSPTQDGITY------------`;
+const BLOSUM=`4 0 -2 -1 -2 0 -2 -1 -1 -1 -1 -2 -1 -1 -1 1 0 0 -3 -2;0 9 -3 -4 -2 -3 -3 -1 -3 -1 -1 -3 -3 -3 -3 -1 -1 -1 -2 -2;-2 -3 6 2 -3 -1 -1 -3 -1 -4 -3 1 -1 0 -2 0 -1 -3 -4 -3;-1 -4 2 5 -3 -2 0 -3 1 -3 -2 0 -1 2 0 0 -1 -2 -3 -2;-2 -2 -3 -3 6 -3 -1 0 -3 0 0 -3 -4 -3 -3 -2 -2 -1 1 3;0 -3 -1 -2 -3 6 -2 -4 -2 -4 -3 0 -2 -2 -2 0 -2 -3 -2 -3;-2 -3 -1 0 -1 -2 8 -3 -1 -3 -2 1 -2 0 0 -1 -2 -3 -2 2;-1 -1 -3 -3 0 -4 -3 4 -3 2 1 -3 -3 -3 -3 -2 -1 3 -3 -1;-1 -3 -1 1 -3 -2 -1 -3 5 -2 -1 0 -1 1 2 0 -1 -2 -3 -2;-1 -1 -4 -3 0 -4 -3 2 -2 4 2 -3 -3 -2 -2 -2 -1 1 -2 -1;-1 -1 -3 -2 0 -3 -2 1 -1 2 5 -2 -2 0 -1 -1 -1 1 -1 -1;-2 -3 1 0 -3 0 1 -3 0 -3 -2 6 -2 0 0 1 0 -3 -4 -2;-1 -3 -1 -1 -4 -2 -2 -3 -1 -3 -2 -2 7 -1 -2 -1 -1 -2 -4 -3;-1 -3 0 2 -3 -2 0 -3 1 -2 0 0 -1 5 1 0 -1 -2 -2 -1;-1 -3 -2 0 -3 -2 0 -3 2 -2 -1 0 -2 1 5 -1 -1 -3 -3 -2;1 -1 0 0 -2 0 -1 -2 0 -2 -1 1 -1 0 -1 4 1 -2 -3 -2;0 -1 -1 -1 -2 -2 -2 -1 -1 -1 -1 0 -1 -1 -1 1 5 0 -2 -2;0 -1 -3 -2 -1 -3 -3 3 -2 1 1 -3 -2 -2 -3 -2 0 4 -3 -1;-3 -2 -4 -3 1 -2 -2 -3 -3 -2 -1 -4 -4 -2 -3 -3 -2 -3 11 2;-2 -2 -3 -2 3 -3 2 -1 -2 -1 -1 -2 -3 -1 -2 -2 -2 -1 2 7`.split(";").map(r=>r.split(" ").map(Number));
+const AA="ACDEFGHIKLMNPQRSTVWY";
+const GR={Hydrophobic:"AVILM",Aromatic:"FWY",Polar:"STNQ",Positive:"KRH",Negative:"DE","Special (C/G/P)":"CGP"};
+const KD={A:1.8,R:-4.5,N:-3.5,D:-3.5,C:2.5,Q:-3.5,E:-3.5,G:-0.4,H:-3.2,I:4.5,L:3.8,K:-3.9,M:1.9,F:2.8,P:-1.6,S:-0.8,T:-0.7,W:-0.9,Y:-1.3,V:4.2};
+const CHG={K:1,R:1,H:.1,D:-1,E:-1};
+const mk=(g,id,sim,acc,low,ink,muted)=>({g,id,sim,acc,low,ink,muted});
+const PAL={
+"Deep soft":mk({Hydrophobic:["#86B2EC","#0F3A78"],Aromatic:["#B3A0EA","#3A237F"],Polar:["#7FD3B0","#0B5A3F"],Positive:["#F29BAB","#82182F"],Negative:["#F6B97C","#7F3F0A"],"Special (C/G/P)":["#CDB8A2","#54402D"]},["#E8647F","#FFFFFF"],["#F8C3CF","#8C1D38"],"#E8647F","#EEF0F7","#2E3550","#8089A0"),
+"Pastel":mk({Hydrophobic:["#C9DDF7","#24528F"],Aromatic:["#DDD3F5","#543A93"],Polar:["#C8EBDD","#1D6B50"],Positive:["#F8CDD3","#9C2F43"],Negative:["#FBDCBB","#9A5414"],"Special (C/G/P)":["#E6DCD2","#6B5847"]},["#F2A6B6","#7A1F35"],["#FBDDE3","#9C2F43"],"#D9798F","#F3F4F8","#3A4256","#8A93A6"),
+"Vivid":mk({Hydrophobic:["#2563EB","#FFFFFF"],Aromatic:["#7C3AED","#FFFFFF"],Polar:["#059669","#FFFFFF"],Positive:["#E11D48","#FFFFFF"],Negative:["#EA580C","#FFFFFF"],"Special (C/G/P)":["#0891B2","#FFFFFF"]},["#E11D48","#FFFFFF"],["#FDA4AF","#881337"],"#E11D48","#F1F5F9","#0F172A","#64748B"),
+"Ocean":mk({Hydrophobic:["#7FB5E6","#0B3B6B"],Aromatic:["#A9A6EC","#2F2A82"],Polar:["#79D2C6","#0A5750"],Positive:["#F0A0A8","#7D1A2B"],Negative:["#F5C98A","#7A4A0B"],"Special (C/G/P)":["#BFC9D6","#3B4756"]},["#2F7FC9","#FFFFFF"],["#BBD8F2","#0F3A78"],"#2F7FC9","#EDF2F8","#233047","#7B879B"),
+"Mono (print)":mk(Object.fromEntries(Object.keys(GR).map(k=>[k,["#D5D8DE","#222B38"]])),["#3A4252","#FFFFFF"],["#C9CED8","#1F2733"],"#3A4252","#F1F2F5","#1F2733","#7A8393")};
+const DNAC={A:["#86B2EC","#0F3A78"],C:["#F6B97C","#7F3F0A"],G:["#7FD3B0","#0B5A3F"],T:["#F29BAB","#82182F"],U:["#F29BAB","#82182F"]};
+const EXTRA_COL=["#9FB7F5","#F5B7A0","#A4E0A8","#E3A9E8","#F0D58A","#9ADBE3"];
+const $=id=>document.getElementById(id);
+const MAX_SEQ=5000,MAX_TREE=2000,ASK_TREE=1000,MAX_DETAIL=100,MAX_CELLS=600000;let FORCE=false,LASTSEL=null,AUTO_CIRC=false;
+let MSA=null,LAST=null,PDB=null,SEL={col:null,row:null},VIEW="msa",TCACHE=new Map(),SCACHE=new Map();
+const FONTS={ui:{sans:"system-ui,'Segoe UI','DejaVu Sans',sans-serif",arial:"Arial,Helvetica,'Liberation Sans',sans-serif",serif:"Georgia,'Times New Roman','DejaVu Serif',serif",mono:"ui-monospace,'DejaVu Sans Mono',Menlo,Consolas,monospace"},
+ let:{mono:"ui-monospace,'DejaVu Sans Mono',Menlo,Consolas,monospace",courier:"'Courier New',Courier,monospace",arial:"Arial,Helvetica,'Liberation Sans',sans-serif"}};
+let FONT_UI=FONTS.ui.sans,FONT_LET=FONTS.let.mono;
+// ---------- parsing
+function parseMSA(text){
+  text=text.replace(/^\uFEFF/,"");const lines=text.split(/\r?\n/);const first=lines.find(l=>l.trim())||"";const recs=new Map();const extra={};
+  const add=(n,s)=>recs.set(n,(recs.get(n)||"")+s);
+  if(first.startsWith(">")){let cur=null;for(let l of lines){l=l.trim();if(l.startsWith(">")){cur=l.slice(1).trim()||"seq"+(recs.size+1);while(recs.has(cur))cur+="_";recs.set(cur,"")}else if(l&&cur!==null)add(cur,l.replace(/\s+/g,""))}}
+  else if(first.startsWith("# STOCKHOLM")){for(const l of lines){if(l.startsWith("#=GC SS_cons"))extra.ss=l.split(/\s+/).pop();if(!l.trim()||l[0]==="#"||l.startsWith("//"))continue;const p=l.trim().split(/\s+/);if(p.length>=2)add(p[0],p[1])}}
+  else if(/^(CLUSTAL|MUSCLE|MAFFT|PileUp)/i.test(first)||/^\S+\s+[A-Za-z\-.]+/.test(first)){
+    for(const l of (/^(CLUSTAL|MUSCLE|MAFFT)/i.test(first)?lines.slice(1):lines)){if(!l.trim()||/^\s/.test(l)||/^[*:. ]+$/.test(l.trim()))continue;const m=l.match(/^(\S+)\s+([A-Za-z\-.*]+)(?:\s+\d+)?\s*$/);if(m)add(m[1],m[2])}}
+  else throw new Error("Could not recognise the format. Use aligned FASTA, Clustal or Stockholm.");
+  if(recs.size<2)throw new Error(`Found ${recs.size} sequence(s); an alignment needs at least 2.`);
+  const names=[...recs.keys()],seqs=names.map(n=>recs.get(n).toUpperCase().replace(/[.~]/g,"-"));
+  const L=seqs[0].length,bad=names.filter((n,i)=>seqs[i].length!==L);
+  if(bad.length)throw new Error(`Rows have different numbers of columns, so this is not an aligned file (first = ${L}; differing: ${bad.slice(0,4).map(n=>n+"="+recs.get(n).length).join(", ")}). Align it first (e.g. MAFFT, Clustal Omega).`);
+  return buildMSA(names,seqs,extra);
+}
+function buildMSA(names,seqs,extra,forceDna){
+  const N=seqs.length,L=seqs[0].length;let body=0,nuc=0;
+  for(const s of seqs)for(const c of s)if(c!=="-"){body++;if("ACGTUN".includes(c))nuc++}
+  const dna=forceDna!==undefined?forceDna:(body>0&&nuc/body>=.9),alpha=dna?"ACGT":AA,K=alpha.length;
+  const idx=seqs.map(s=>Int16Array.from(s,c=>c==="-"?-1:(c==="U"&&dna?3:(alpha.indexOf(c)<0?K:alpha.indexOf(c)))));
+  const M=Array.from({length:K+1},(_,i)=>Array.from({length:K+1},(_,j)=>dna?(i===j&&i<K?1:-1):(i<K&&j<K?BLOSUM[i][j]:(i===K&&j===K?0:-1))));
+  const n=new Float64Array(L),ident=new Float64Array(L),bits=new Float64Array(L),sim=new Float64Array(L).fill(-9),topc=Array(L),occ=new Float64Array(L),P=[],C=[];
+  for(let c=0;c<L;c++){const cnt=new Float64Array(K+1);for(let i=0;i<N;i++){const v=idx[i][c];if(v>=0)cnt[v]++}
+    let nn=0;for(let k=0;k<=K;k++)nn+=cnt[k];n[c]=nn;occ[c]=nn/N;let t=0,tk=0;for(let k=0;k<K;k++)if(cnt[k]>t){t=cnt[k];tk=k}
+    topc[c]=nn?alpha[tk]:"-";ident[c]=nn>0?t/nn:0;let H=0;const p=new Float64Array(K);for(let k=0;k<K;k++){p[k]=nn>0?cnt[k]/nn:0;if(p[k]>0)H-=p[k]*Math.log2(p[k])}P.push(p);C.push(cnt);bits[c]=Math.log2(K)-H;
+    if(nn>1){let tot=0;for(let a=0;a<=K;a++)if(cnt[a])for(let b=0;b<=K;b++)if(cnt[b])tot+=cnt[a]*cnt[b]*M[a][b];for(let a=0;a<=K;a++)tot-=cnt[a]*M[a][a];sim[c]=tot/(nn*(nn-1))}}
+  return{names,seqs,extra:extra||{},N,L,dna,K,alpha,n,occ,ident,bits,sim,topc,P,C};
+}
+const refNums=(m,r)=>{let c=0;return Array.from(m.seqs[r],ch=>ch!=="-"?++c:c)};
+function identTo(m,r){const a=m.seqs[r];return m.seqs.map(s=>{let b=0,e=0;for(let i=0;i<m.L;i++)if(a[i]!=="-"&&s[i]!=="-"){b++;if(a[i]===s[i])e++}return b?100*e/b:0})}
+const STRONG=["STA","NEQK","NHQK","NDEQ","QHRK","MILV","MILF","HY","FYW"],WEAK=["CSA","ATV","SAG","STNK","STPA","SGND","SNDEQK","NDEQHK","NEQHRK","FVLIM","HFY"];
+// Clustal-style symbol for one column: '*' identical, ':' strong group, '.' weak group, ' ' none
+function colSym(S,o,c){const need=o.strict?1:o.minOcc;if(S.n[c]<2||S.occ[c]<need-1e-9)return" ";if(S.ident[c]>=1-1e-9)return"*";if(S.dna)return" ";
+  const seen=[];for(let k=0;k<S.K;k++)if(S.C[c][k]>0)seen.push(S.alpha[k]);if(S.C[c][S.K]>0)return" ";
+  if(STRONG.some(g=>seen.every(a=>g.includes(a))))return":";if(WEAK.some(g=>seen.every(a=>g.includes(a))))return".";return" "}
+function classify(S,o){return Array.from({length:S.L},(_,c)=>{
+  if(o.classMode==="clustal"){const s=colSym(S,o,c);return s==="*"?2:s===":"?1:0}
+  const ok=S.occ[c]>=(o.strict?1:o.minOcc)-1e-9&&S.n[c]>=2;if(!ok)return 0;if(S.ident[c]>=o.idThr-1e-9)return 2;return S.sim[c]>=o.simThr?1:0})}
+function subsetMSA(m,rows){const key=m.names.length+"|"+rows.join(",")+"|"+m.L;if(SCACHE.has(key))return SCACHE.get(key);const s=buildMSA(rows.map(i=>m.names[i]),rows.map(i=>m.seqs[i]),m.extra,m.dna);if(SCACHE.size>40)SCACHE.clear();SCACHE.set(key,s);return s}
+// ---------- groups
+function parseGroups(text,auto,m,P){
+  const cyc=[...Object.values(P.g).map(v=>v[0]),...EXTRA_COL],gi=new Int16Array(m.N).fill(-1),groups=[],defs=[];
+  for(const l of (text||"").split(/\n+/)){const mm=l.match(/^\s*([^:]+):\s*(.*?)\s*(#[0-9a-fA-F]{6})?\s*$/);if(!mm)continue;
+    const pats=mm[2].split(",").map(s=>s.trim()).filter(Boolean).map(s=>{const r=s.match(/^\/(.+)\/(i?)$/);try{return r?new RegExp(r[1],r[2]||"i"):s.toLowerCase()}catch(e){return s.toLowerCase()}});
+    defs.push({name:mm[1].trim(),pats,color:mm[3]})}
+  if(defs.length){m.names.forEach((n,i)=>{for(let d=0;d<defs.length;d++)if(defs[d].pats.some(p=>p instanceof RegExp?p.test(n):n.toLowerCase().includes(p))){gi[i]=d;break}});defs.forEach((d,i)=>groups.push({name:d.name,color:d.color||cyc[i%cyc.length]}))}
+  else if(auto&&auto!=="none"){const key=n=>auto==="prefix"?n.split(/[_|\s]/)[0]:n.split(/[_|\s]/).slice(-1)[0],map=new Map();
+    m.names.forEach((n,i)=>{const k=key(n);if(!map.has(k)){map.set(k,groups.length);groups.push({name:k,color:cyc[groups.length%cyc.length]})}gi[i]=map.get(k)})}
+  return{gi,groups}}
+// group-specific columns
+function computeGspec(m,rows,G,o){
+  const L=m.L,any=new Uint8Array(L),per=new Map();if(G.groups.length<1)return{any,per};
+  const info=[];G.groups.forEach((g,gi)=>{const mem=rows.filter(k=>G.gi[k]===gi);if(mem.length<2)return;const st=subsetMSA(m,mem);info.push({gi,g,mem,st})});
+  for(const{g,mem,st}of info){const arr=new Uint8Array(L),rest=rows.filter(k=>!mem.includes(k));
+    for(let c=0;c<L;c++){if(!(st.occ[c]>=(o.strict?1:.5)&&st.n[c]>=2&&st.ident[c]>=o.specThr))continue;const top=st.topc[c];let n=0,e=0;for(const k of rest){const ch=m.seqs[k][c];if(ch!=="-"){n++;if(ch===top)e++}}
+      if(n===0||e/n<=.2)arr[c]=1}per.set(g.name,arr)}
+  if(info.length>=2)for(let c=0;c<L;c++){const tops=new Set();let q=0;for(const{st}of info)if(st.occ[c]>=(o.strict?1:.5)&&st.n[c]>=2&&st.ident[c]>=o.specThr){q++;tops.add(st.topc[c])}if(q>=2&&tops.size>=2)any[c]=1}
+  return{any,per}}
+// ---------- annotation text
+function colOfFactory(m,r,numbering){const rm=refNums(m,r),a=m.seqs[r],map=new Map();for(let c=0;c<m.L;c++)if(a[c]!=="-")map.set(rm[c],c);return n=>numbering==="alignment"?Math.min(Math.max(n-1,0),m.L-1):(map.has(n)?map.get(n):null)}
+function parseSS(text,m,r,numbering){text=(text||"").trim();if(!text)return[];const out=[],a=m.seqs[r],col=colOfFactory(m,r,numbering);
+  const flat=text.replace(/\s+/g,"");
+  if(/^[HGIEBTSC\-._]{10,}$/.test(flat)){const cols=flat.length===m.L?[...Array(m.L).keys()]:[...Array(m.L).keys()].filter(c=>a[c]!=="-");
+    if(flat.length!==m.L&&flat.length!==cols.length)throw new Error(`Secondary-structure string has ${flat.length} characters; expected ${m.L} (columns) or ${cols.length} (reference residues).`);
+    let i=0;while(i<flat.length){const k=/[HGI]/.test(flat[i])?"helix":/[EB]/.test(flat[i])?"strand":null;let j=i;const re=k==="helix"?/[HGI]/:/[EB]/;while(k&&j+1<flat.length&&re.test(flat[j+1]))j++;if(k&&j>i)out.push([k,cols[i],cols[j]]);i=j+1}return out}
+  for(const l of text.split(/[\n;,]+/)){const mm=l.match(/^\s*([A-Za-z]+)\s*[:=\s]\s*(\d+)\s*[-–]\s*(\d+)/);if(!mm)continue;const k=mm[1].toLowerCase(),kind=/^[hag]/.test(k)?"helix":/^[esb]/.test(k)?"strand":null,x=col(+mm[2]),y=col(+mm[3]);if(kind&&x!==null&&y!==null)out.push([kind,Math.min(x,y),Math.max(x,y)])}
+  return out}
+function parseDomains(text,m,r,numbering,P){const col=colOfFactory(m,r,numbering),cyc=Object.values(P.g).map(v=>v[0]),out=[];
+  for(const l of (text||"").split(/[\n;]+/)){const mm=l.match(/^\s*(.*?)[\s:=]+(\d+)\s*[-–]\s*(\d+)\s*(#[0-9a-fA-F]{6})?\s*$/);if(!mm)continue;const a=col(+mm[2]),b=col(+mm[3]);if(a!==null&&b!==null)out.push([mm[1].trim()||"domain",Math.min(a,b),Math.max(a,b),mm[4]||cyc[out.length%cyc.length]])}return out}
+function parseMarks(text,m,r,numbering){const col=colOfFactory(m,r,numbering),s=new Set();for(const x of (text||"").matchAll(/(\d+)\s*[-–:]\s*(\d+)|(\d+)/g)){const a=+(x[1]||x[3]),b=+(x[2]||x[3]);for(let n=a;n<=Math.min(b,a+5000);n++){const c=col(n);if(c!==null)s.add(c)}}return s}
+// ---------- motif search
+function prositeToRe(p){p=p.trim().replace(/\.$/,"");const toks=p.split("-");let out="";for(let t of toks){let q="";if(t.startsWith("<")){out+="^";t=t.slice(1)}let end=false;if(t.endsWith(">")){end=true;t=t.slice(0,-1)}
+  const rep=t.match(/\((\d+)(?:,(\d+))?\)$/);if(rep)t=t.slice(0,rep.index);
+  if(t==="x")q=".";else if(t.startsWith("{"))q="[^"+t.slice(1,-1)+"]";else if(t.startsWith("["))q=t.replace(/</g,"").replace(/>/g,"");else q=t;
+  if(rep)q+=rep[2]?`{${rep[1]},${rep[2]}}`:`{${rep[1]}}`;out+=q;if(end)out+="$"}return out}
+function runSearch(m,o,rows){const pat=(o.sPat||"").trim();if(!pat)return{hits:[],err:""};let re;
+  try{re=new RegExp(o.sSyntax==="prosite"?prositeToRe(pat):pat,"gi")}catch(e){return{hits:[],err:"Invalid pattern: "+e.message}}
+  const hits=[],use=o.sIn==="ref"?[o.ref]:rows;
+  for(const k of use){const s=m.seqs[k],cols=[],res=[];for(let c=0;c<m.L;c++)if(s[c]!=="-"){cols.push(c);res.push(s[c])}const u=res.join("");re.lastIndex=0;let mm,guard=0;
+    while((mm=re.exec(u))&&guard++<5000){if(mm[0].length===0){re.lastIndex++;continue}hits.push({k,start:mm.index+1,end:mm.index+mm[0].length,text:mm[0],cols:cols.slice(mm.index,mm.index+mm[0].length)});re.lastIndex=mm.index+1}}
+  return{hits,err:""}}
+// ---------- variants
+function variantsOf(m,r,k){const a=m.seqs[r],s=m.seqs[k],out=[];let pos=0,i=0;
+  while(i<m.L){if(a[i]!=="-"&&s[i]!=="-"){pos++;if(a[i]!==s[i])out.push({type:"sub",pos,ref:a[i],alt:s[i],label:`${a[i]}${pos}${s[i]}`});i++}
+    else if(a[i]!=="-"){let j=i,p1=pos+1,ref="";while(j<m.L&&a[j]!=="-"&&s[j]==="-"){pos++;ref+=a[j];j++}out.push({type:"del",pos:p1,ref,alt:"-",label:ref.length===1?`${ref}${p1}del`:`${ref[0]}${p1}_${ref.at(-1)}${pos}del`});i=j}
+    else if(s[i]!=="-"){let j=i,ins="";while(j<m.L&&a[j]==="-"&&s[j]!=="-"){ins+=s[j];j++}out.push({type:"ins",pos,ref:"-",alt:ins,label:`ins${pos}_${pos+1}:${ins}`});i=j}
+    else i++}
+  return out}
+
+// ================= TREE ENGINE =================
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function distMat(codes,colsIdx,corr,dna){const n=codes.length,D=new Float64Array(n*n),L=colsIdx.length;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){let comp=0,mis=0;const a=codes[i],b=codes[j];
+    for(let t=0;t<L;t++){const c=colsIdx[t],x=a[c],y=b[c];if(x!==45&&y!==45){comp++;if(x!==y)mis++}}
+    const p=comp?mis/comp:.75;let d=p;if(corr){if(dna){const q=Math.min(p,.7);d=-.75*Math.log(1-4*q/3)}else{const q=Math.min(p,.95);d=-Math.log(1-q)}}
+    D[i*n+j]=D[j*n+i]=d}
+  return D}
+function njEdges(D,n){const N=2*n,M=new Float64Array(N*N);for(let i=0;i<n;i++)for(let j=0;j<n;j++)M[i*N+j]=D[i*n+j];
+  let act=[...Array(n).keys()],next=n;const edges=[];
+  while(act.length>3){const k=act.length,r=new Float64Array(N);for(const i of act){let s=0;for(const j of act)s+=M[i*N+j];r[i]=s}
+    let best=Infinity,bi=0,bj=1;for(let x=0;x<k;x++)for(let y=x+1;y<k;y++){const i=act[x],j=act[y],q=(k-2)*M[i*N+j]-r[i]-r[j];if(q<best){best=q;bi=x;bj=y}}
+    const i=act[bi],j=act[bj],u=next++;let li=.5*M[i*N+j]+(r[i]-r[j])/(2*(k-2)),lj=M[i*N+j]-li;li=Math.max(li,0);lj=Math.max(lj,0);edges.push([i,u,li],[j,u,lj]);
+    for(const m of act)if(m!==i&&m!==j){const d=.5*(M[i*N+m]+M[j*N+m]-M[i*N+j]);M[u*N+m]=M[m*N+u]=d}
+    act=act.filter(x=>x!==i&&x!==j);act.push(u)}
+  if(act.length===3){const[a,b,c]=act,u=next++,ab=M[a*N+b],ac=M[a*N+c],bc=M[b*N+c];edges.push([a,u,Math.max(.5*(ab+ac-bc),0)],[b,u,Math.max(.5*(ab+bc-ac),0)],[c,u,Math.max(.5*(ac+bc-ab),0)])}
+  return edges}
+function rootEdges(edges,n,mode,refK){const cnt=edges.length+1,adj=Array.from({length:cnt},()=>[]);for(const[a,b,w]of edges){adj[a].push([b,w]);adj[b].push([a,w])}
+  const bfs=s=>{const dist=new Float64Array(cnt).fill(-1),par=new Int32Array(cnt).fill(-1),pw=new Float64Array(cnt),st=[s];dist[s]=0;while(st.length){const u=st.pop();for(const[v,w]of adj[u])if(dist[v]<0){dist[v]=dist[u]+w;par[v]=u;pw[v]=w;st.push(v)}}return{dist,par,pw}};
+  let x,y,lx,ly;
+  if(mode==="ref"&&refK>=0&&adj[refK].length){const[nb,w]=adj[refK][0];x=refK;y=nb;lx=ly=w/2}
+  else{const d0=bfs(0);let a=0;for(let i=0;i<n;i++)if(d0.dist[i]>d0.dist[a])a=i;const da=bfs(a);let b=a;for(let i=0;i<n;i++)if(da.dist[i]>da.dist[b])b=i;
+    const half=da.dist[b]/2;let cur=b,cum=0;x=b;y=da.par[b]>=0?da.par[b]:b;lx=ly=0;
+    while(cur!==a){const p=da.par[cur],w=da.pw[cur];if(cum+w>=half){x=cur;y=p;lx=half-cum;ly=w-lx;break}cum+=w;cur=p}}
+  const build=(u,from,len)=>{const nd={kids:[],len};if(u<n)nd.leaf=u;for(const[v,w]of adj[u]){if(v===from)continue;if((u===x&&v===y)||(u===y&&v===x))continue;nd.kids.push(build(v,u,w))}return nd};
+  const root={kids:[build(x,y,lx),build(y,x,ly)],len:0};return root}
+function upgmaTree(D,n){let cl=[...Array(n)].map((_,i)=>({node:{leaf:i,kids:[],len:0},h:0,size:1})),d=Float64Array.from(D),act=[...Array(n).keys()];
+  while(act.length>1){let best=Infinity,bi=0,bj=1;for(let x=0;x<act.length;x++)for(let y=x+1;y<act.length;y++){const v=d[act[x]*n+act[y]];if(v<best){best=v;bi=x;bj=y}}
+    const i=act[bi],j=act[bj],h=best/2,ci=cl[i],cj=cl[j];ci.node.len=Math.max(h-ci.h,0);cj.node.len=Math.max(h-cj.h,0);
+    const nd={kids:[ci.node,cj.node],len:0};for(const k of act)if(k!==i&&k!==j){const v=(ci.size*d[i*n+k]+cj.size*d[j*n+k])/(ci.size+cj.size);d[i*n+k]=d[k*n+i]=v}
+    cl[i]={node:nd,h,size:ci.size+cj.size};act=act.filter(x=>x!==j)}
+  return cl[act[0]].node}
+function buildTree(D,n,method,rootMode,refK){if(n===2)return{kids:[{leaf:0,kids:[],len:D[1]/2},{leaf:1,kids:[],len:D[1]/2}],len:0};
+  return method==="upgma"?upgmaTree(D,n):rootEdges(njEdges(D,n),n,rootMode,refK)}
+function splitKeys(root,n){const map=new Map();(function rec(nd){if(nd.leaf!==undefined){nd._s=[nd.leaf];return}let s=[];for(const c of nd.kids){rec(c);s=s.concat(c._s)}nd._s=s;
+  if(s.length>1&&s.length<n-1){const f=new Uint8Array(n);for(const i of s)f[i]=1;const inv=f[0]===1,ks=[];for(let i=0;i<n;i++)if(f[i]!==(inv?1:0))ks.push(i);const key=ks.join(",");nd._k=key;map.set(key,nd)}})(root);return map}
+function cloneTree(nd){const c={kids:nd.kids.map(cloneTree),len:nd.len};if(nd.leaf!==undefined)c.leaf=nd.leaf;if(nd.support!==undefined)c.support=nd.support;return c}
+// ---------- Newick
+function parseNewick(txt){let i=0;txt=txt.replace(/\s+/g," ").trim();
+  function name(){let s="";if(txt[i]==="'"){i++;while(i<txt.length&&txt[i]!=="'")s+=txt[i++];i++;return s}while(i<txt.length&&!"(),:;[]".includes(txt[i]))s+=txt[i++];return s.trim()}
+  function node(){const nd={kids:[],len:undefined};if(txt[i]==="("){i++;do{if(txt[i]===",")i++;nd.kids.push(node())}while(txt[i]===",");if(txt[i]!==")")throw new Error("Newick: expected ')'");i++}
+    const nm=name();if(nm){if(nd.kids.length&&!isNaN(+nm))nd.support=+nm;else nd.name=nm}
+    if(txt[i]===":"){i++;let s="";while(i<txt.length&&!",);".includes(txt[i]))s+=txt[i++];nd.len=parseFloat(s);if(isNaN(nd.len))nd.len=undefined}
+    return nd}
+  const r=node();if(!r.kids.length)throw new Error("Newick: no tree found");return r}
+function toNewick(root,names){const f=nd=>{let s=nd.kids.length?"("+nd.kids.map(f).join(",")+")":(/[\s(),:;']/.test(names[nd.leaf])?"'"+names[nd.leaf]+"'":names[nd.leaf]);
+  if(nd.kids.length&&nd.support!==undefined)s+=nd.support;if(nd!==root)s+=":"+(+(nd.len||0).toFixed(6));return s};return f(root)+";"}
+function newickToTree(txt,rows,m){const raw=parseNewick(txt),norm=s=>s.toLowerCase().replace(/[\s_]+/g,"_"),idx=new Map();rows.forEach((k,j)=>{idx.set(norm(m.names[k]),j);idx.set(norm(m.names[k].split(/\s+/)[0]),j)});
+  const used=new Set(),extra=[];let noLen=true;
+  (function rec(nd){if(nd.len!==undefined)noLen=false;nd.kids.forEach(rec)})(raw);
+  function map(nd){if(!nd.kids.length){const j=idx.get(norm(nd.name||""));if(j===undefined){extra.push(nd.name);return null}used.add(j);return{leaf:j,kids:[],len:nd.len===undefined?1:nd.len}}
+    let kids=nd.kids.map(map).filter(Boolean);if(!kids.length)return null;
+    if(kids.length===1){kids[0].len+=nd.len===undefined?0:nd.len;return kids[0]}
+    const o={kids,len:nd.len===undefined?(noLen?1:0):nd.len};if(nd.support!==undefined)o.support=nd.support;return o}
+  let root=map(raw);if(!root)throw new Error("None of the Newick leaf names match the shown sequences.");
+  if(root.leaf!==undefined)throw new Error("Newick tree has a single matching leaf.");root.len=0;
+  const missing=rows.map((k,j)=>used.has(j)?-1:j).filter(j=>j>=0);return{root,missing,extra,noLen}}
+// ---------- compute (cached)
+function computeTree(m,rows,o){
+  const refK=rows.indexOf(o.ref),B0=o.treeSrc==="newick"?0:+o.boot;
+  const key=[m.names.length,m.L,rows.join(","),o.treeSrc,o.treeDist,o.treeRoot,B0,refK,o.treeSrc==="newick"?o.nwk:""].join("|");
+  if(TCACHE.has(key))return TCACHE.get(key);
+  const n=rows.length;if(n<2)return null;let T;
+  if(o.treeSrc==="newick"){const r=newickToTree(o.nwk,rows,m);T={root:r.root,missing:r.missing,extra:r.extra,noLen:r.noLen,method:"Newick (imported)",distLabel:""}}
+  else{const codes=rows.map(i=>Uint8Array.from(m.seqs[i],c=>c.charCodeAt(0))),all=Int32Array.from([...Array(m.L).keys()].filter(i=>(m.n[i]||0)>=2)),corr=o.treeDist==="corr";
+    const D=distMat(codes,all,corr,m.dna);const root=buildTree(D,n,o.treeSrc,o.treeRoot,refK);T={root,missing:[],extra:[],noLen:false,method:o.treeSrc==="upgma"?"UPGMA":"Neighbour-joining",
+      distLabel:corr?(m.dna?"Jukes–Cantor":"Poisson-corrected"):"p-distance"};
+    let B=B0;if(B>0&&n>=4){const per=n*n*all.length/2+n*n*n,maxB=Math.floor(6e8/per);if(B>maxB){B=maxB>=10?maxB:0;T.bootNote=B?`bootstrap reduced to ${B} replicates for speed`:"bootstrap skipped: too many sequences for in-browser resampling"}
+      const rng=mulberry(12345),main=splitKeys(root,n),counts=new Map();for(const k of main.keys())counts.set(k,0);
+      for(let b=0;b<B;b++){const cols=Int32Array.from({length:all.length},()=>all[Math.floor(rng()*all.length)]),Db=distMat(codes,cols,corr,m.dna),rb=buildTree(Db,n,o.treeSrc,o.treeRoot,refK);
+        for(const k of splitKeys(rb,n).keys())if(counts.has(k))counts.set(k,counts.get(k)+1)}
+      for(const[k,nd]of main)nd.support=Math.round(100*counts.get(k)/B);T.boot=B}}
+  if(TCACHE.size>12)TCACHE.clear();TCACHE.set(key,T);return T}
+// ---------- layout
+function layoutTree(root,o,T){
+  (function cnt(n){n.nl=n.kids.length?n.kids.reduce((s,k)=>s+cnt(k),0):1;return n.nl})(root);
+  if(o.ladder)(function lad(n){n.kids.sort((a,b)=>a.nl-b.nl);n.kids.forEach(lad)})(root);
+  const leaves=[];(function col(n){if(n.leaf!==undefined)leaves.push(n);else n.kids.forEach(col)})(root);
+  const phylo=o.treePhylo==="phylogram"&&!(T&&T.noLen);
+  if(phylo)(function f(n,x){n.x=x;n.kids.forEach(k=>f(k,x+(k.len||0)))})(root,0);
+  else{(function h(n){n.h=n.kids.length?1+Math.max(...n.kids.map(h)):0;return n.h})(root);(function f(n){n.x=root.h-n.h;n.kids.forEach(f)})(root)}
+  const maxX=Math.max(...leaves.map(l=>l.x),1e-9);(function f(n){n.nx=n.x/maxX;n.kids.forEach(f)})(root);
+  return{leaves,maxX,phylo}}
+function tagGroups(root,gOf){(function f(n){if(n.leaf!==undefined){n.g=gOf(n.leaf);return}let g=null;for(const k of n.kids){f(k);if(g===null)g=k.g;else if(g!==k.g)g=-2}n.g=g})(root)}
+// ---------- drawing (shared)
+function niceScale(maxLen){const t=maxLen/4,p=Math.pow(10,Math.floor(Math.log10(t))),f=t/p;return(f<1.5?1:f<3.5?2:f<7.5?5:10)*p}
+function drawRectTree(root,lay,o,P,G,opt){ // opt: x0,w,yOf(leafNode)->y ; returns {svg,tips,stub}
+  const out=[],tips=[],W=opt.w,x0=opt.x0,bw=opt.bw||2,neutral=opt.neutral||"#9AA5C0",col=nd=>(o.treeColor&&G.groups.length&&nd.g>=0)?G.groups[nd.g].color:neutral;
+  (function ly(n){if(n.leaf!==undefined){n.py=opt.yOf(n);return}n.kids.forEach(ly);n.py=(n.kids[0].py+n.kids.at(-1).py)/2})(root);
+  const px=n=>x0+n.nx*W,paths=[],dots=[];
+  (function rec(n){const xp=px(n);for(const k of n.kids){const xc=px(k),yc=k.py,yp=n.py,c=col(k);let d;
+      if(Math.abs(yc-yp)<.5)d=`M${num(xp)} ${num(yp)}H${num(xc)}`;else{const s=yc>yp?1:-1,r=Math.max(0,Math.min(7,Math.abs(yc-yp),xc-xp));d=r>0?`M${num(xp)} ${num(yp)}V${num(yc-s*r)}Q${num(xp)} ${num(yc)} ${num(xp+r)} ${num(yc)}H${num(xc)}`:`M${num(xp)} ${num(yp)}V${num(yc)}H${num(xc)}`}
+      paths.push(`<path d="${d}" fill="none" stroke="${c}" stroke-width="${bw}" stroke-linecap="round" stroke-linejoin="round"/>`);rec(k)}
+    if(n.kids.length&&n!==root){if(o.nodeDots)dots.push(`<circle cx="${num(xp)}" cy="${num(n.py)}" r="${num(bw+1.4)}" fill="${TH.card}" stroke="${col(n)}" stroke-width="${num(bw*.8)}"><title>${n.support!==undefined?"support "+n.support:"node"}</title></circle>`);
+      if(o.treeSupport&&n.support!==undefined&&n.support>=o.supThr)dots.push(`<text x="${num(xp-3)}" y="${num(n.py-7)}" font-size="9" fill="${P.muted}" text-anchor="end" dominant-baseline="central">${n.support}</text>`)}
+    if(n.leaf!==undefined)tips.push({node:n,x:xp,y:n.py})})(root);
+  out.push(`<path d="M${num(x0-12)} ${num(root.py)}H${num(x0)}" stroke="${neutral}" stroke-width="${bw}" stroke-linecap="round"/>`);
+  out.push(...paths,...dots);return{svg:out.join(""),tips,col}}
+function treeScaleBar(lay,o,P,x,y,w,label){if(!lay.phylo||!o.treeScale)return"";const len=niceScale(lay.maxX),px=len/lay.maxX*w;
+  return`<g><path d="M${num(x)} ${num(y)}H${num(x+px)}M${num(x)} ${num(y-4)}V${num(y+4)}M${num(x+px)} ${num(y-4)}V${num(y+4)}" stroke="${P.muted}" stroke-width="1.3" fill="none"/><text x="${num(x+px/2)}" y="${num(y+14)}" font-size="9.5" fill="${P.muted}" text-anchor="middle">${len} ${label}</text></g>`}
+
+// ================= helpers =================
+const cv=document.createElement("canvas").getContext("2d");
+function tw(s,pt,bold){if(!s)return 0;cv.font=`${bold?"bold ":""}${pt*96/72}px ${FONT_UI}`;return cv.measureText(s).width}
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function hexRgb(h){h=h.replace("#","");return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}
+function mix(a,b,t){const A=hexRgb(a),B=hexRgb(b);return"#"+A.map((v,i)=>Math.round(v*(1-t)+B[i]*t).toString(16).padStart(2,"0")).join("")}
+const num=v=>Math.round(v*100)/100;
+const shorten=(s,n)=>n<=0||s.length<=n?s:s.slice(0,Math.max(n-1,1))+"…";
+// ================= PDB =================
+const AA3={ALA:"A",ARG:"R",ASN:"N",ASP:"D",CYS:"C",GLN:"Q",GLU:"E",GLY:"G",HIS:"H",ILE:"I",LEU:"L",LYS:"K",MET:"M",PHE:"F",PRO:"P",SER:"S",THR:"T",TRP:"W",TYR:"Y",VAL:"V",MSE:"M"};
+function parsePDB(text){const chains=new Map(),het=[],helix=[],sheet=[];let model=1;
+  for(const l of text.split(/\r?\n/)){const rec=l.slice(0,6).trim();
+    if(rec==="MODEL"){model++;if(model>2)break}else if(rec==="ENDMDL")break;
+    else if(rec==="HELIX")helix.push({c:l[19],a:+l.slice(21,25),b:+l.slice(33,37)});
+    else if(rec==="SHEET")sheet.push({c:l[21],a:+l.slice(22,26),b:+l.slice(33,37)});
+    else if(rec==="ATOM"||rec==="HETATM"){const name=l.slice(12,16).trim(),res=l.slice(17,20).trim(),ch=l[21]||"A",seq=+l.slice(22,26),ic=l[26].trim(),x=+l.slice(30,38),y=+l.slice(38,46),z=+l.slice(46,54);
+      if(isNaN(x))continue;if(rec==="HETATM"&&!AA3[res]){if(!["HOH","WAT","DOD"].includes(res))het.push({res,x,y,z});continue}
+      if(!chains.has(ch))chains.set(ch,{id:ch,res:[],map:new Map()});const C=chains.get(ch),key=seq+ic;let r=C.map.get(key);
+      if(!r){r={num:seq,aa:AA3[res]||"X",ca:null,cb:null,atoms:[]};C.map.set(key,r);C.res.push(r)}
+      r.atoms.push([x,y,z]);if(name==="CA")r.ca=[x,y,z];if(name==="CB")r.cb=[x,y,z]}}
+  for(const C of chains.values())C.res=C.res.filter(r=>r.ca);
+  return{chains:[...chains.values()].filter(c=>c.res.length>3),het,helix,sheet}}
+const d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+function geomSS(res){const n=res.length,ss=Array(n).fill("C");
+  for(let i=0;i+4<n;i++){const d3_=d3(res[i].ca,res[i+3].ca),d4=d3(res[i].ca,res[i+4].ca);if(d3_>4.5&&d3_<5.6&&d4>5.2&&d4<6.5)for(let k=i;k<=i+4;k++)ss[k]="H"}
+  for(let i=0;i+3<n;i++){const d2=d3(res[i].ca,res[i+2].ca),d3_=d3(res[i].ca,res[i+3].ca);if(d2>6&&d2<7.4&&d3_>9&&d3_<11)for(let k=i;k<=i+3;k++)if(ss[k]!=="H")ss[k]="E"}
+  return ss}
+function alignSeqs(a,b){ // semi-global (free end gaps); returns map a-index -> b-index
+  const n=a.length,m=b.length,W=m+1,S=new Int32Array((n+1)*W),T=new Uint8Array((n+1)*W),G=-2;
+  for(let i=1;i<=n;i++)T[i*W]=1;for(let j=1;j<=m;j++)T[j]=2;
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++){const d=S[(i-1)*W+j-1]+(a[i-1]===b[j-1]?2:-1),u=S[(i-1)*W+j]+(j===m?0:G),l=S[i*W+j-1]+(i===n?0:G);
+    if(d>=u&&d>=l){S[i*W+j]=d;T[i*W+j]=0}else if(u>=l){S[i*W+j]=u;T[i*W+j]=1}else{S[i*W+j]=l;T[i*W+j]=2}}
+  const map=new Map();let i=n,j=m;while(i>0&&j>0){const t=T[i*W+j];if(t===0){map.set(i-1,j-1);i--;j--}else if(t===1)i--;else j--}return map}
+function analysePDB(p,chainId,m,r,dist){const C=p.chains.find(c=>c.id===chainId)||p.chains[0];if(!C)return null;
+  const refCols=[],refSeq=[];for(let c=0;c<m.L;c++)if(m.seqs[r][c]!=="-"){refCols.push(c);refSeq.push(m.seqs[r][c])}
+  const pseq=C.res.map(x=>x.aa).join(""),map=alignSeqs(pseq,refSeq.join("")),res=C.res,n=res.length;
+  let matched=0;for(const[i,j]of map)if(pseq[i]===refSeq[j])matched++;const ident=matched/Math.min(n,refSeq.length);
+  const inR=(c,a,b,ch)=>c===ch&&a<=b;let ssr=Array(n).fill(null),usedRec=false;
+  for(const h of p.helix)if(h.c===C.id){usedRec=true;res.forEach((x,i)=>{if(x.num>=h.a&&x.num<=h.b)ssr[i]="H"})}
+  for(const s of p.sheet)if(s.c===C.id){usedRec=true;res.forEach((x,i)=>{if(x.num>=s.a&&x.num<=s.b)ssr[i]="E"})}
+  let source="HELIX/SHEET records";if(!usedRec){ssr=geomSS(res);source="Cα geometry (no HELIX/SHEET records)"}
+  const colSS=Array(m.L).fill(null),contact=new Set(),burial=new Float64Array(m.L).fill(NaN),pts=res.map(x=>x.cb||x.ca);
+  const cnt=pts.map((a,i)=>{let c=0;for(let j=0;j<n;j++)if(j!==i&&d3(a,pts[j])<10)c++;return c}),mx=Math.max(...cnt,1);
+  for(const[i,j]of map){const c=refCols[j];colSS[c]=ssr[i];burial[c]=cnt[i]/mx;
+    if(p.het.length&&res[i].atoms.some(a=>p.het.some(h=>Math.abs(h.x-a[0])<dist&&Math.abs(h.y-a[1])<dist&&Math.abs(h.z-a[2])<dist&&d3([h.x,h.y,h.z],a)<=dist)))contact.add(c)}
+  const segs=[];let k=0;const mapped=refCols.map(c=>colSS[c]);
+  while(k<mapped.length){const t=mapped[k];if(t==="H"||t==="E"){let e=k;while(e+1<mapped.length&&mapped[e+1]===t)e++;if(e-k>=(t==="H"?3:2))segs.push([t==="H"?"helix":"strand",refCols[k],refCols[e]]);k=e+1}else k++}
+  return{segs,contact,burial,source,ident,chain:C.id,nres:n,ligands:[...new Set(p.het.map(h=>h.res))]}}
+
+// ================= themes =================
+const LIGHT_TH={dark:false,transparent:false,page:"#FAF9FC",card:"#FFFFFF",base:"#FFFFFF",grid:"#EDEEF4",line:"#D6D9E5",gap:"#C5CAD8",leader:"#D3D8E6",chip:"#E7E9F2",neutral:"#A3ADC7",shadow:"#5B5F8A",shadowOp:".018",edge:"#CBD0DE",tint:c=>mix(c,"#000000",.6)};
+const DARK_TH={dark:true,transparent:false,page:"#12152A",card:"#1C2036",base:"#1C2036",grid:"#2A2F4A",line:"#363C5C",gap:"#4A5273",leader:"#3B4263",chip:"#2B3050",neutral:"#6F7BA3",shadow:"#000000",shadowOp:".10",edge:"#454D70",tint:c=>mix(c,"#FFFFFF",.45)};
+let TH=LIGHT_TH;
+function makeTheme(o){const T={...(o.theme==="dark"?DARK_TH:LIGHT_TH)};if(o.bg==="white")T.page=T.dark?"#0E1020":"#FFFFFF";if(o.bg==="none"){T.transparent=true;T.page="none"}return T}
+function themeP(P,T){const dna=DNAC;if(!T.dark)return{...P,dna};
+  const tr=([f])=>[mix(f,"#161A2C",.38),mix(f,"#FFFFFF",.55)];
+  return{...P,g:Object.fromEntries(Object.entries(P.g).map(([k,v])=>[k,tr(v)])),dna:Object.fromEntries(Object.entries(DNAC).map(([k,v])=>[k,tr(v)])),
+    id:[P.id[0],"#FFFFFF"],sim:[mix(P.sim[0],"#161A2C",.55),mix(P.sim[0],"#FFFFFF",.3)],acc:mix(P.acc,"#FFFFFF",.1),low:"#2A2F47",ink:"#E6E9F5",muted:"#98A2BF"}}
+
+// ================= options & context =================
+function readOpts(){const v=id=>$(id).value,c=id=>$(id).checked;
+  return{view:VIEW,ref:+v("ref")||0,order:v("order"),refFirst:c("refFirst"),nameLen:+v("nameLen"),c0:+v("c0"),c1:+v("c1"),hideGappy:+v("hideGappy"),hideRefGaps:c("hideRefGaps"),colFilter:v("colFilter"),ctx:+v("ctx"),numbering:v("numbering"),tick:Math.max(1,+v("tick")),perLine:+v("perLine"),cell:+v("cell"),
+  mode:v("mode"),palette:v("palette"),bg:v("bg"),theme:v("theme"),idThr:+v("idThr"),simThr:+v("simThr"),minOcc:+v("minOcc"),strict:c("strict"),force:FORCE,treeScope:v("treeScope"),classMode:v("classMode"),symRow:c("symRow"),metric:v("metric"),scaleOcc:c("scaleOcc"),useCustom:c("useCustom"),cId:v("cId"),cSim:v("cSim"),cAcc:v("cAcc"),
+  letters:c("letters"),dots:c("dots"),round:+v("round"),gapStyle:v("gapStyle"),frames:c("frames"),dim:c("dim"),
+  overview:c("overview"),bar:c("bar"),logo:c("logo"),hydro:c("hydro"),charge:c("charge"),gapsTrk:c("gapsTrk"),burial:c("burial"),hydroWin:+v("hydroWin"),cons:c("cons"),groupCons:c("groupCons"),pid:c("pid"),lenCol:c("lenCol"),
+  ss:v("ss"),dom:v("dom"),marks:v("marks"),pdbChain:v("pdbChain"),pdbSS:c("pdbSS"),pdbContacts:c("pdbContacts"),pdbDist:+v("pdbDist")||4.5,
+  groups:v("groups"),autoGroup:v("autoGroup"),statsScope:v("statsScope"),specThr:+v("specThr"),specMark:c("specMark"),
+  treeSrc:v("treeSrc"),treeDist:v("treeDist"),treeRoot:v("treeRoot"),boot:v("boot"),nwk:v("nwk"),treeLayout:v("treeLayout"),treePhylo:v("treePhylo"),ladder:c("ladder"),treeColor:c("treeColor"),treeDots:c("treeDots"),nodeDots:c("nodeDots"),treeSupport:c("treeSupport"),supThr:+v("supThr"),treeScale:c("treeScale"),tipPid:c("tipPid"),treeW:+v("treeW"),treeW2:+v("treeW2"),tipSp:+v("tipSp"),branchW:+v("branchW"),
+  sSyntax:v("sSyntax"),sPat:v("sPat"),sIn:v("sIn"),title:v("title"),subtitle:v("subtitle"),
+  show:[...document.querySelectorAll("#seqs input")].filter(x=>x.checked).map(x=>+x.value)}}
+let PDBCACHE=new Map();
+function buildContext(m,o){
+  let P=PAL[o.palette];P={...P,id:[...P.id],sim:[...P.sim]};if(o.useCustom){P.id[0]=o.cId;P.sim[0]=o.cSim;P.acc=o.cAcc}
+  TH=makeTheme(o);P=themeP(P,TH);
+  const r=o.ref,show=new Set(o.show);show.add(r);const rows0=[...show].sort((a,b)=>a-b);
+  const allRows=[...Array(m.N).keys()],srows=o.statsScope==="shown"?rows0:allRows,treeAll=o.view==="tree"&&o.treeScope==="all",trows=treeAll?allRows:rows0;
+  const pidv=identTo(m,r),G=parseGroups(o.groups,o.autoGroup,m,P);
+  let tree=null,lay=null;const wantTree=o.view!=="ov"&&(o.view!=="msa"||o.order==="Tree order")&&trows.length>=2,isDet=o.view==="msa"||o.view==="both",nTree=trows.length;
+  if(wantTree&&o.treeSrc!=="newick"&&nTree>MAX_TREE)throw new Error(`Trees in this viewer are limited to ${MAX_TREE.toLocaleString()} sequences (this one has ${nTree.toLocaleString()}). Choose fewer sequences, or import a tree as Newick.`);
+  const needTree=wantTree&&o.treeSrc!=="newick"&&nTree>ASK_TREE,needDetail=isDet&&rows0.length>MAX_DETAIL;
+  if((needTree||needDetail)&&!o.force){const e=new Error("confirm");e.need={tree:needTree?nTree:0,detail:needDetail?rows0.length:0,cells:needDetail?rows0.length*Math.max(1,(()=>{let n=0;for(let c=Math.max(o.c0-1,0);c<Math.min(o.c1,m.L);c++)if(!(o.hideGappy<100&&(1-m.occ[c])*100>o.hideGappy))n++;return n})()):0};throw e}
+  if(wantTree){const T=computeTree(m,trows,o);if(T){tree={...T,root:cloneTree(T.root)};lay=layoutTree(tree.root,o,T);tagGroups(tree.root,k=>G.gi[trows[k]])}}
+  let rows;
+  if(tree){rows=lay.leaves.map(l=>trows[l.leaf]);for(const j of tree.missing)rows.push(trows[j])}
+  else{rows=[...rows0];rows.sort((x,y)=>o.order==="Input order"?x-y:o.order==="Name (A–Z)"?m.names[x].toLowerCase().localeCompare(m.names[y].toLowerCase()):(pidv[y]-pidv[x])||x-y);
+    if(o.refFirst)rows=[r,...rows.filter(i=>i!==r)]}
+  let S=m;if(o.statsScope==="shown")S=subsetMSA(m,rows0);else if(o.statsScope.startsWith("g:")){const gi=G.groups.findIndex(g=>"g:"+g.name===o.statsScope),mem=rows0.filter(k=>G.gi[k]===gi);S=subsetMSA(m,mem.length>=2?mem:rows0)}
+  const cls=classify(S,o),gspec=computeGspec(m,srows,G,o),a=m.seqs[r];
+  const metric=Array.from({length:m.L},(_,c)=>{if(!S.n[c])return 0;const f=o.scaleOcc?S.occ[c]:1;return o.metric==="id"?S.ident[c]*f:o.metric==="sim"?Math.min(Math.max((S.sim[c]+2)/6,0),1)*f:Math.min(Math.max(S.bits[c]/Math.log2(S.K),0),1)*f});
+  // columns
+  let base=[];for(let c=Math.max(o.c0-1,0);c<Math.min(o.c1,m.L);c++){if(o.hideGappy<100&&(1-S.occ[c])*100>o.hideGappy)continue;if(o.hideRefGaps&&a[c]==="-")continue;base.push(c)}
+  const pass=c=>{const f=o.colFilter;if(f==="all")return true;if(f==="ident")return cls[c]===2;if(f==="cons")return cls[c]>=1;if(f==="var")return cls[c]!==2;
+    if(f==="diffref"){for(const k of srows)if(k!==r&&m.seqs[k][c]!==a[c])return true;return false}if(f==="gs")return!!gspec.any[c];if(f.startsWith("g:")){const ar=gspec.per.get(f.slice(2));return!!(ar&&ar[c])}return true};
+  let cols=base;if(o.colFilter!=="all"){const keep=new Uint8Array(base.length);base.forEach((c,i)=>{if(pass(c))for(let d=-o.ctx;d<=o.ctx;d++)if(i+d>=0&&i+d<base.length)keep[i+d]=1});cols=base.filter((_,i)=>keep[i])}
+  // structure
+  let pa=null;if(PDB&&$("pdbChain").value){const key=[$("pdbChain").value,o.pdbDist,r,m.L,m.names.length].join("|");if(!PDBCACHE.has(key))PDBCACHE.set(key,analysePDB(PDB,$("pdbChain").value,m,r,o.pdbDist));pa=PDBCACHE.get(key)}
+  const ss=o.ss.trim()?parseSS(o.ss,m,r,o.numbering):(pa&&o.pdbSS?pa.segs:(m.extra.ss?parseSS(m.extra.ss,m,r,o.numbering):[]));
+  const doms=parseDomains(o.dom,m,r,o.numbering,P),marks=parseMarks(o.marks,m,r,o.numbering),contacts=pa&&o.pdbContacts?pa.contact:new Set();
+  const srch=runSearch(m,o,srows),hits=srch.hits;
+  return{m,o,P,r,rows,rows0,trows,srows,allRows,pidv,G,tree,lay,S,cls,gspec,metric,cols,ss,doms,marks,contacts,pa,hits,srchErr:srch.err}}
+// ================= MSA figure =================
+function scopeLabel(o,S,m,nShown){const base=S===m?`all ${m.N} sequences`:o.statsScope==="shown"?`the ${S.N} shown sequences`:`group ${o.statsScope.slice(2)} (${S.N} sequences)`;return`scores & consensus: ${base}`}
+function render(m,o){const X=buildContext(m,o);if(!X.cols.length)throw new Error("No columns left to draw; relax the column range, gap or column filters.");
+  if(o.view==="ov")return renderOverview(X,o);
+  const cells=X.rows.length*X.cols.length;if(cells>MAX_CELLS&&o.view!=="tree")throw new Error(`This figure would draw ${X.rows.length.toLocaleString()} sequences × ${X.cols.length.toLocaleString()} columns = ${cells.toLocaleString()} residues, above the limit of ${MAX_CELLS.toLocaleString()}. Show fewer sequences, narrow the column range, hide gappy columns, or use the Overview tab.`);
+  if(o.view==="tree"){if(!X.tree)throw new Error("Select at least two sequences to build a tree.");return renderTreeFig(X,o)}
+  return renderMSA(X,o,o.view==="both"&&!!X.tree)}
+function renderMSA(X,o,withTree){
+  const{m,P,r,rows,pidv,G,S,cls,gspec,metric,cols,ss,doms,marks,contacts,hits,tree,lay}=X;
+  const{ink:INK,muted:MUTED,low:LOW,acc:ACC}=P,PAGE=TH.page;
+  const a=m.seqs[r],rn=refNums(m,r),nC=cols.length,nseq=rows.length,rows0=X.rows0;
+  const per=Math.max(10,Math.min(o.perLine,nC)),nB=Math.ceil(nC/per),cell=o.cell,row=cell*1.05,rr=cell*o.round;
+  const names=rows.map(i=>shorten(m.names[i],o.nameLen)),hasG=G.groups.length>0&&rows.some(k=>G.gi[k]>=0);
+  const nameW=Math.max(...names.map(s=>tw(s,8.5,true)))+6,treeW=withTree?o.treeW:0;
+  const left=(withTree?29+treeW+18:38)+nameW+(hasG?20:12)+(withTree?0:10),labelRight=left-(hasG?18:10),span=per*cell;
+  const pidX=left+per*cell+62,lenX=pidX+(o.pid?52:0),right=55+(o.pid?52:0)+(o.lenCol?92:0);
+  const gMem=G.groups.map((g,gi)=>({g,gi,mem:X.srows.filter(k=>G.gi[k]===gi)})).filter(x=>x.mem.length>0);
+  const nGc=o.groupCons?gMem.length:0;
+  let legend;
+  if(o.mode==="cons")legend=[["Identical",P.id],["Similar",P.sim],["Not conserved",[LOW,MUTED]]];
+  else if(o.mode==="chem")legend=m.dna?"ACGT".split("").map(c=>[c,P.dna[c]]):Object.entries(P.g);
+  else if(o.mode==="ref")legend=[["Same as reference",P.sim],["Different",P.id]];
+  else legend=[["low",[mix(TH.base,ACC,.12),INK]],["",[mix(TH.base,ACC,.4),INK]],["",[mix(TH.base,ACC,.7),INK]],["high conservation",[ACC,"#FFFFFF"]]];
+  if(hits.length)legend.push(["Motif match",TH.dark?["#5A4617","#F4CE79"]:["#FBE3A6","#86600A"]]);
+  const lw=legend.reduce((s,[t])=>s+(t?tw(t,8.5,true)+29:29)+10,0);
+  const glw=hasG?gMem.reduce((s,x)=>s+tw(x.g.name,8.5,true)+29+10,0):0;
+  const W=Math.max(left+span+right,tw(o.title,19,true)+86,Math.max(lw,glw)+86,670);
+  const trk={ruler:37,dom:doms.length?25:0,ss:ss.length?33:0,logo:o.logo?67:0,bar:o.bar?40:0,hydro:(o.hydro&&!m.dna)?36:0,charge:(o.charge&&!m.dna)?36:0,gaps:o.gapsTrk?32:0,burial:(o.burial&&X.pa)?32:0};
+  const trkSum=Object.values(trk).reduce((s,v)=>s+v,0);
+  const block=14+trkSum+nseq*row+(o.symRow?row*.85+5:0)+(o.cons?row+6:0)+nGc*(row+3)+29;
+  const ovH=o.overview?130:0,yOv=110,ySeq=yOv+(ovH?ovH+24:0),H=ySeq+nB*block+24+(hasG?124:90);
+  const out=[],T=(x,y,s,pt,col,anchor,extra="")=>out.push(`<text x="${num(x)}" y="${num(y)}" font-size="${num(pt*96/72)}" fill="${col}" text-anchor="${anchor||"middle"}" dominant-baseline="central" ${extra}>${esc(s)}</text>`);
+  const pill=(x,y,w,h,fc,rad,extra="")=>out.push(`<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" rx="${num(rad===undefined?Math.min(w,h)/2:rad)}" fill="${fc}" ${extra}/>`);
+  const card=(y,h)=>{if(TH.transparent)return;for(const k of[3,2,1])pill(21-k*1.2,y+3.4-k*1.2,W-42+k*2.4,h+k*2.4,TH.shadow,19,`opacity="${TH.shadowOp}"`);pill(21,y,W-42,h,TH.card,17)};
+  // header
+  T(29,36,o.title,19,INK,"start",`font-weight="700"`);
+  const nId=cls.filter(v=>v===2).length,nSim=cls.filter(v=>v===1).length;let x=29;
+  const chips=[[rows.length<m.N?`${rows.length} of ${m.N} sequences shown`:`${m.N} sequences`,TH.chip],[`${m.L} columns`,TH.chip],[`${Math.round(100*nId/m.L)}% identical`,mix(TH.base,P.id[0],.35)],[`${Math.round(100*nSim/m.L)}% similar`,mix(TH.base,P.sim[0],.6)]];
+  if(o.strict)chips.push(["strict · no gaps",TH.chip]);if(o.classMode==="clustal")chips.push(["Clustal groups",TH.chip]);if(S!==m||rows.length<m.N)chips.push([scopeLabel(o,S,m),mix(TH.base,P.sim[0],.25)]);if(cols.length<m.L)chips.push([`${cols.length} columns shown`,TH.chip]);
+  for(const[lab,fc]of chips){const w=tw(lab,9.5,true)+31;pill(x,63,w,29,fc);T(x+w/2,78,lab,9.5,INK,"middle",`font-weight="700"`);x+=w+10}
+  if(o.subtitle)T(W-29,36,o.subtitle,9.5,MUTED,"end");
+  card(ySeq,nB*block+24);
+  const metricName={id:"Identity",sim:"Similarity (BLOSUM62)",bits:"Information (bits)"}[o.metric];
+  if(ovH){card(yOv,ovH);const unit=span/nC,sig=Math.max(7/4,.8),R=Math.floor(3*sig),ker=[];for(let i=-R;i<=R;i++)ker.push(Math.exp(-.5*(i/sig)**2));
+    const sm=v=>v.map((_,i)=>{let s=0;ker.forEach((k,j)=>{const t=i+j-R;if(t>=0&&t<nC)s+=k*v[t]});return s}),vv=cols.map(c=>metric[c]),den=sm(vv.map(()=>1)),curve=sm(vv).map((s,i)=>s/den[i]);
+    const base=yOv+75,h=48;for(const f of[0,.5,1])out.push(`<line x1="${left}" x2="${left+span}" y1="${base-f*h}" y2="${base-f*h}" stroke="${TH.grid}"/>`);
+    const pts=curve.map((v,i)=>[left+(i+.5)*unit,base-v*h]);
+    for(const[al,fr]of[[.16,1],[.12,.66],[.10,.33]]){const d=pts.map((p,i)=>(i?"L":"M")+num(p[0])+" "+num(base-(base-p[1])*fr)).join(" ");out.push(`<path d="${d} L${num(pts[nC-1][0])} ${base} L${num(pts[0][0])} ${base}Z" fill="${ACC}" opacity="${al}"/>`)}
+    out.push(`<path d="${pts.map((p,i)=>(i?"L":"M")+num(p[0])+" "+num(p[1])).join(" ")}" fill="none" stroke="${ACC}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
+    T(left,yOv+16,`Conservation overview · ${metricName}`,8,MUTED,"start");
+    const by=base+12;out.push(`<clipPath id="bandclip"><rect x="${left}" y="${by}" width="${span}" height="20" rx="10"/></clipPath>`);pill(left,by,span,20,LOW);
+    out.push(`<g clip-path="url(#bandclip)">`);cols.forEach((c,j)=>{if(cls[c])out.push(`<rect x="${num(left+j*unit)}" y="${by}" width="${num(unit*1.04)}" height="20" fill="${cls[c]===2?P.id[0]:P.sim[0]}"/>`)});out.push(`</g>`);
+    const hitCols=new Set();hits.slice(0,3000).forEach(h=>h.cols.forEach(c=>hitCols.add(c)));
+    cols.forEach((c,j)=>{if(hitCols.has(c))out.push(`<rect x="${num(left+j*unit)}" y="${by+22}" width="${num(Math.max(unit,1.2))}" height="3" fill="#E9A23B"/>`);if(marks.has(c))out.push(`<line x1="${num(left+(j+.5)*unit)}" x2="${num(left+(j+.5)*unit)}" y1="${base-h-4}" y2="${by+22}" stroke="${INK}" stroke-opacity=".5" stroke-dasharray="2 2"/>`)});
+    T(left-10,by+10,"classes",7.5,MUTED,"end");T(left-10,base-h/2,"score",7.5,MUTED,"end")}
+  const SSB="#6C9AD8",gcol=k=>G.gi[k]>=0?G.groups[G.gi[k]].color:null;
+  function cellColor(c,ch,k){if(ch==="-")return[null,MUTED];
+    if(o.mode==="cons")return cls[c]===2?P.id:cls[c]===1?P.sim:[null,o.dim?MUTED:INK];
+    if(o.mode==="chem"){if(m.dna)return P.dna[ch]||[LOW,MUTED];const g=Object.keys(GR).find(g=>GR[g].includes(ch));return g?P.g[g]:[LOW,MUTED]}
+    if(o.mode==="ref"){if(k===r)return[LOW,INK];return ch===a[c]?P.sim:P.id}
+    const t=metric[c];return[mix(TH.base,ACC,.1+.9*t),t>.72?"#FFFFFF":INK]}
+  const compact=nseq*nC>30000,tileMap=new Map(),textMap=new Map();
+  const fs=cell*.5,rect=(xx,yy,w,h,fc)=>{if(!compact)return`<rect x="${num(xx+1)}" y="${num(yy+1)}" width="${num(w-2)}" height="${num(h-2)}" rx="${num(Math.min(rr,h/2,w/2))}" fill="${fc}"/>`;
+    const x=xx+1,y=yy+1,W=w-2,H=h-2,r=Math.min(rr,H/2,W/2),iw=num(W-2*r),ih=num(H-2*r),q=num(r),mq=num(-r);let d=tileMap.get(fc);if(d===undefined)d="";
+    tileMap.set(fc,d+`M${num(x+r)} ${num(y)}h${iw}a${q} ${q} 0 0 1 ${q} ${q}v${ih}a${q} ${q} 0 0 1 ${mq} ${q}h${num(-(W-2*r))}a${q} ${q} 0 0 1 ${mq} ${mq}v${num(-(H-2*r))}a${q} ${q} 0 0 1 ${q} ${mq}z`);return""};
+  const addText=(x,y,fill,bold,ch)=>{if(!compact){texts.push(`<text x="${num(x)}" y="${num(y)}" fill="${fill}" ${bold?'font-weight="700"':""}>${esc(ch)}</text>`);return}
+    const k=fill+(bold?"|b":"");let e=textMap.get(k);if(!e){e={fill,bold,xs:[],ys:[],cs:[]};textMap.set(k,e)}e.xs.push(num(x));e.ys.push(num(y));e.cs.push(esc(ch))};
+  // property values
+  const win=o.hydroWin,smooth=arr=>{if(win<=1)return arr;const hw=(win-1)/2;return cols.map((_,i)=>{let s=0,n=0;for(let d=-hw;d<=hw;d++){const v=arr[i+d];if(v!==undefined&&!isNaN(v)){s+=v;n++}}return n?s/n:NaN})};
+  const colVal=f=>cols.map(c=>{if(!S.n[c])return NaN;let s=0;for(let k=0;k<S.K;k++)s+=S.P[c][k]*(f[S.alpha[k]]||0);return s});
+  const hydroV=trk.hydro?smooth(colVal(KD)):null,chargeV=trk.charge?smooth(colVal(CHG)):null,gapV=trk.gaps?smooth(cols.map(c=>1-S.occ[c])):null;
+  const burV=trk.burial?smooth(cols.map(c=>X.pa.burial[c])):null,posOf=new Map(cols.map((c,i)=>[c,i]));
+  // aligned tree fragment
+  let treeFrag="",tipX=new Map();
+  if(withTree){const ri=new Map(rows.map((k,i)=>[k,i]));const res=drawRectTree(tree.root,lay,o,P,G,{x0:37,w:treeW-8,bw:Math.max(1.4,o.branchW*.8),neutral:TH.neutral,yOf:n=>ri.get(rows0[n.leaf])*row+row/2});treeFrag=res.svg;
+    for(const t of res.tips){const k=rows0[t.node.leaf];tipX.set(k,t.x);if(o.treeDots)treeFrag+=`<circle cx="${num(t.x)}" cy="${num(t.y)}" r="${num(Math.max(2.4,row*.17))}" fill="${gcol(k)||ACC}" stroke="${TH.card}" stroke-width="1"/>`}}
+  const tiles=[],texts=[],over=[],geomBlocks=[];
+  for(let b=0;b<nB;b++){const bc=cols.slice(b*per,(b+1)*per),nb=bc.length,y0=ySeq+14+b*block;geomBlocks.push(bc);
+    bc.forEach((c,j)=>{const cx=left+j*cell+cell/2,n=o.numbering==="alignment"?c+1:(a[c]!=="-"?rn[c]:null);
+      if(n!==null&&(n%o.tick===0||(b===0&&j===0))){T(cx,y0+9,String(n),7,MUTED);out.push(`<line x1="${cx}" x2="${cx}" y1="${y0+19}" y2="${y0+27}" stroke="${MUTED}"/>`)}
+      if(marks.has(c))out.push(`<path d="M${cx-6} ${y0+17}H${cx+6}L${cx} ${y0+29}Z" fill="${ACC}"/>`);
+      if(contacts.has(c))out.push(`<circle cx="${cx}" cy="${y0+33}" r="3.2" fill="#4C8BF5"><title>ligand contact</title></circle>`);
+      if(o.specMark&&gspec.any[c])out.push(`<path d="M${cx} ${y0+29.5}l3.6 3.6l-3.6 3.6l-3.6 -3.6z" fill="#E9A23B"><title>group-specific column</title></path>`);
+      if(j>0&&bc[j]!==bc[j-1]+1)out.push(`<line x1="${left+j*cell}" x2="${left+j*cell}" y1="${y0+trkSum-trk.ruler+trk.ruler-2}" y2="${y0+trkSum+nseq*row}" stroke="${MUTED}" stroke-dasharray="1 3" opacity=".55"/>`)});
+    let y=y0+trk.ruler;
+    if(trk.dom){for(const[nm,A,B,colr]of doms){const js=bc.map((c,j)=>c>=A&&c<=B?j:-1).filter(j=>j>=0);if(!js.length)continue;const x0=left+js[0]*cell,x1=left+(js.at(-1)+1)*cell;pill(x0+1,y+2,x1-x0-2,19,mix(TH.base,colr,.7),9);if(x1-x0>tw(nm,7)+15||A>=bc[0])T((x0+x1)/2,y+11.5,nm,7,INK)}y+=trk.dom}
+    if(trk.ss){out.push(`<line x1="${left}" x2="${left+nb*cell}" y1="${y+17}" y2="${y+17}" stroke="${TH.line}"/>`);
+      for(const[kind,A,B]of ss){const js=bc.map((c,j)=>c>=A&&c<=B?j:-1).filter(j=>j>=0);if(!js.length)continue;const x0=left+js[0]*cell+1,x1=left+(js.at(-1)+1)*cell-1,yc=y+17;
+        if(kind==="helix"){const nt=Math.max(Math.floor((x1-x0)/9),2);let d="";for(let i=0;i<=120;i++){d+=(i?"L":"M")+num(x0+(x1-x0)*i/120)+" "+num(yc+8.5*Math.sin(nt*Math.PI*i/120))}out.push(`<path d="${d}" fill="none" stroke="${ACC}" stroke-width="3.2" stroke-linecap="round" opacity=".85"/>`)}
+        else{const last=bc[js.at(-1)]===B,ah=Math.min(14,x1-x0),e=x1-(last?ah:0);out.push(`<path d="M${x0} ${yc-6}H${e}${last?`L${e} ${yc-13}L${x1} ${yc}L${e} ${yc+13}`:`V${yc-6}H${x1}V${yc+6}`}L${e} ${yc+6}H${x0}Z" fill="${SSB}" opacity=".9"/>`)}}
+      y+=trk.ss}
+    if(trk.logo){const lh=trk.logo-6;out.push(`<line x1="${left}" x2="${left+nb*cell}" y1="${y+lh}" y2="${y+lh}" stroke="${TH.line}"/>`);bc.forEach((c,j)=>{if(!S.n[c])return;const hg=S.bits[c]*(o.scaleOcc?S.occ[c]:1);let ys=y+lh;
+        const order=[...S.P[c].keys()].sort((p,q)=>S.P[c][p]-S.P[c][q]);for(const k of order){const pk=S.P[c][k];if(pk<.02)continue;const hh=pk*hg/Math.log2(S.K)*lh;if(hh<1.2)continue;const ch=S.alpha[k],cl=S.dna?P.dna[ch]:P.g[Object.keys(GR).find(g=>GR[g].includes(ch))];
+          out.push(`<text transform="translate(${num(left+j*cell+cell*.5)} ${num(ys)}) scale(${num(cell*.92/62)} ${num(hh/72.5)})" font-size="100" font-weight="700" fill="${mix(cl[0],cl[1],.25)}" text-anchor="middle" font-family="${FONT_LET}">${ch}</text>`);ys-=hh}});
+      T(left-10,y+lh/2,"bits",7.5,MUTED,"end");y+=trk.logo}
+    if(trk.bar){const bh=trk.bar-8;bc.forEach((c,j)=>{const v=metric[c];if(v>0)tiles.push(rect(left+j*cell+cell*.08-1,y+2+bh*(1-v)-1,cell*.84+2,Math.max(bh*v,1)+2,mix(o.palette==="Mono (print)"?"#D5D8DE":LOW,ACC,.25+.75*v)))});T(left-10,y+bh/2,"score",7.5,MUTED,"end");y+=trk.bar}
+    const div=(arr,h,mx,pc,nc,label)=>{const mid=y+h/2-1,half=h/2-4;out.push(`<line x1="${left}" x2="${left+nb*cell}" y1="${mid}" y2="${mid}" stroke="${TH.line}"/>`);
+      bc.forEach(c=>{const v=arr[posOf.get(c)];if(v===undefined||isNaN(v))return;const hh=Math.min(Math.abs(v)/mx,1)*half,j=bc.indexOf(c);if(hh<.5)return;tiles.push(rect(left+j*cell+cell*.08-1,v>=0?mid-hh-1:mid-1,cell*.84+2,hh+2,v>=0?pc:nc))});T(left-10,mid,label,7.5,MUTED,"end");y+=h};
+    const pos=(arr,h,colr,label)=>{const bh=h-8;bc.forEach((c,j)=>{const v=arr[posOf.get(c)];if(v===undefined||isNaN(v)||v<=0)return;tiles.push(rect(left+j*cell+cell*.08-1,y+2+bh*(1-v)-1,cell*.84+2,Math.max(bh*v,1)+2,colr))});out.push(`<line x1="${left}" x2="${left+nb*cell}" y1="${y+h-6}" y2="${y+h-6}" stroke="${TH.line}"/>`);T(left-10,y+h/2-2,label,7.5,MUTED,"end");y+=h};
+    if(trk.hydro)div(hydroV,trk.hydro,4.5,P.g.Hydrophobic[0],P.g.Polar[0],"hydrophobicity");
+    if(trk.charge)div(chargeV,trk.charge,1,P.g.Positive[0],P.g.Negative[0],"charge");
+    if(trk.gaps)pos(gapV,trk.gaps,mix(LOW,"#8D97B5",.55),"gaps");
+    if(trk.burial)pos(burV,trk.burial,mix(LOW,P.g.Aromatic[0],.9),"burial");
+    const y1=y;
+    if(withTree)out.push(`<g transform="translate(0 ${num(y1)})">${treeFrag}</g>`);
+    rows.forEach((k,ri)=>{const yy=y+ri*row;T(labelRight,yy+row/2,names[ri],8.5,INK,"end",k===r?`font-weight="700"`:"");const s=m.seqs[k];
+      if(hasG&&gcol(k))out.push(`<circle cx="${num(left-8)}" cy="${num(yy+row/2)}" r="3.6" fill="${gcol(k)}"><title>${esc(G.groups[G.gi[k]].name)}</title></circle>`);
+      if(withTree&&tipX.has(k)){const sx=tipX.get(k)+5,ex=labelRight-tw(names[ri],8.5,k===r)-5;if(ex>sx+4)out.push(`<line x1="${num(sx)}" x2="${num(ex)}" y1="${num(yy+row/2)}" y2="${num(yy+row/2)}" stroke="${TH.leader}" stroke-dasharray="1 3"/>`)}
+      bc.forEach((c,j)=>{const ch=s[c],[fill,ink]=cellColor(c,ch,k);if(fill)tiles.push(rect(left+j*cell,yy,cell,row,fill));
+        if(ch==="-"){if(o.gapStyle==="dash")out.push(`<line x1="${num(left+j*cell+cell*.3)}" x2="${num(left+j*cell+cell*.7)}" y1="${num(yy+row/2)}" y2="${num(yy+row/2)}" stroke="${TH.gap}"/>`);return}
+        if(o.letters)addText(left+j*cell+cell/2,yy+row/2+.4,ink,fill&&o.mode==="cons"&&cls[c]===2,o.dots&&k!==r&&ch===a[c]?"·":ch)});
+      if(o.pid)T(pidX,yy+row/2,k===r?"—":Math.round(pidv[k])+"%",7.5,MUTED,"start");
+      if(o.lenCol){let ln=0;for(const ch of s)if(ch!=="-")ln++;T(lenX,yy+row/2,`${ln} aa · ${Math.round(100*(m.L-ln)/m.L)}% gap`,7.5,MUTED,"start")}
+      T(left+nb*cell+8,yy+row/2,String(Array.prototype.reduce.call(s.slice(0,bc.at(-1)+1),(q,ch)=>q+(ch!=="-"),0)),7.5,MUTED,"start")});
+    if(o.pid&&b===0)T(pidX,y1-8,"% id to ref",7,MUTED,"start");
+    const yE=y+nseq*row;
+    // motif hits
+    const rowOf=new Map(rows.map((k,i)=>[k,i]));let drawn=0;
+    for(const h of hits){if(drawn>2500)break;const ri=rowOf.get(h.k);if(ri===undefined)continue;const hs=new Set(h.cols),js=bc.map((c,j)=>hs.has(c)?j:-1).filter(j=>j>=0);if(!js.length)continue;drawn++;
+      over.push(`<rect x="${num(left+js[0]*cell+.5)}" y="${num(y1+ri*row+.5)}" width="${num((js.at(-1)-js[0]+1)*cell-1)}" height="${num(row-1)}" rx="${num(Math.min(rr+2,row/2))}" fill="#F2B134" fill-opacity=".16" stroke="#E9A23B" stroke-width="1.6"/>`)}
+    if(o.frames){let j=0;while(j<nb){if(cls[bc[j]]>0){let e=j;while(e+1<nb&&cls[bc[e+1]]>0&&bc[e+1]===bc[e]+1)e++;if(e-j+1>=2)over.push(`<rect x="${num(left+j*cell+.5)}" y="${num(y1-1)}" width="${num((e-j+1)*cell-1)}" height="${num(yE-y1+2)}" rx="8" fill="none" stroke="${ACC}" stroke-width="1.3" opacity=".85"/>`);j=e+1}else j++}}
+    bc.forEach((c,j)=>{if(marks.has(c))over.push(`<rect x="${left+j*cell}" y="${y1-1}" width="${cell}" height="${yE-y1+2}" fill="${ACC}" opacity=".12"/>`)});
+    y=yE;
+    if(o.symRow){y+=4;const sh=row*.85;T(labelRight,y+sh/2,"Conservation",8.5,MUTED,"end",`font-style="italic"`);
+      bc.forEach((c,j)=>{const s=colSym(S,o,c);if(s===" ")return;const cx=left+j*cell+cell/2,col=s==="*"?ACC:s===":"?P.sim[1]:MUTED;
+        out.push(`<text x="${num(cx)}" y="${num(y+sh/2+(s==="*"?cell*.26:0))}" font-size="${num(cell*(s==="*"?.95:.8))}" font-weight="700" fill="${col}" text-anchor="middle" dominant-baseline="central">${s}</text>`)});y+=sh}
+    if(o.cons){y+=6;T(labelRight,y+row/2,"Consensus",8.5,MUTED,"end",`font-style="italic"`);bc.forEach((c,j)=>{let ch,fill,ink;if(!cls[c]||!S.n[c]){ch=S.occ[c]>=.5?"·":"";fill=null;ink=MUTED}else{ch=cls[c]===2?S.topc[c]:S.topc[c].toLowerCase();[fill,ink]=cls[c]===2?P.id:P.sim}
+        if(fill)tiles.push(rect(left+j*cell,y,cell,row,fill));if(ch)addText(left+j*cell+cell/2,y+row/2+.4,ink,true,ch)})}
+    if(nGc){if(!o.cons)y+=6;else y+=row;for(const{g,mem}of gMem){y+=3;T(labelRight,y+row/2,g.name,8.5,TH.tint(g.color),"end",`font-weight="700"`);const st=subsetMSA(m,mem);
+        bc.forEach((c,j)=>{let ch="",fill=null,ink=MUTED;if(st.n[c]&&(!o.strict||st.occ[c]>=1)){const idn=st.ident[c];if(idn>=o.idThr-1e-9&&st.n[c]>=1){ch=st.topc[c];fill=g.color;ink=mix(g.color,"#000000",.65)}else if(idn>=.7){ch=st.topc[c].toLowerCase();fill=mix(g.color,TH.base,.62);ink=TH.tint(g.color)}else ch="·"}
+          if(fill)tiles.push(rect(left+j*cell,y,cell,row,fill));if(ch)addText(left+j*cell+cell/2,y+row/2+.4,ink,true,ch)});y+=row}}
+  }
+  if(compact){for(const[f,d]of tileMap)tiles.push(`<path d="${d}" fill="${f}"/>`);for(const e of textMap.values())texts.push(`<text x="${e.xs.join(" ")}" y="${e.ys.join(" ")}" fill="${e.fill}"${e.bold?' font-weight="700"':""}>${e.cs.join("")}</text>`)}
+  out.push(`<g>${tiles.join("")}</g>`);out.push(`<g font-family="${FONT_LET}" font-size="${num(fs)}" text-anchor="middle" dominant-baseline="central">${texts.join("")}</g>`);out.push(...over);
+  const lt={cons:"Columns coloured by conservation",chem:"Residues coloured by chemistry",ref:"Compared with the reference sequence",grad:"Conservation score"}[o.mode];
+  const ly0=hasG?H-98:H-60;T(W/2,ly0,lt,8.5,MUTED);let lx=(W-lw)/2+5;for(const[lab,[fill,ink]]of legend){const w=lab?tw(lab,8.5,true)+29:29;pill(lx,ly0+15,w,25,fill,undefined,fill===LOW?`stroke="${TH.edge}"`:"");if(lab)T(lx+w/2,ly0+28,lab,8.5,ink,"middle",`font-weight="700"`);lx+=w+10}
+  if(hasG){T(W/2,H-44,"Groups",8.5,MUTED);let gx=(W-glw)/2+5;for(const{g}of gMem){const w=tw(g.name,8.5,true)+29;pill(gx,H-30,w,25,mix(g.color,TH.base,.35),undefined);T(gx+w/2,H-17,g.name,8.5,TH.tint(g.color),"middle",`font-weight="700"`);gx+=w+10}}
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${num(W)}" height="${num(H)}" viewBox="0 0 ${num(W)} ${num(H)}" font-family="${FONT_UI}">${PAGE==="none"?"":`<rect width="${W}" height="${H}" fill="${PAGE}"/>`}${out.join("")}</svg>`;
+  return{svg,W,H,X,geom:{left,cell,per,ySeq,block,rowsOff:14+trkSum,row,nseq,blocks:geomBlocks,rows,names,labelRight}}}
+
+// ================= whole-alignment overview (raster) =================
+function renderOverview(X,o){
+  const{m,P,r,G,S,cls,metric,cols,pidv}=X,{ink:INK,muted:MUTED,low:LOW,acc:ACC}=P,N=m.N,nC=cols.length,a=m.seqs[r];
+  let order=[...Array(N).keys()];
+  if(o.order==="Identity to reference"||o.order==="Tree order")order.sort((x,y)=>(pidv[y]-pidv[x])||x-y);else if(o.order==="Name (A–Z)")order.sort((x,y)=>m.names[x].toLowerCase().localeCompare(m.names[y].toLowerCase()));
+  if(o.refFirst)order=[r,...order.filter(i=>i!==r)];
+  const binned=nC>1300,pw=binned?1:Math.max(1,Math.min(10,Math.floor(1300/nC))),ph=Math.max(1,Math.min(10,Math.floor(1500/N)));
+  const cw=nC*pw,chh=N*ph,Wd=binned?1300:cw,Hd=binned?Math.round(chh*1300/cw):chh;
+  const cv=document.createElement("canvas");cv.width=cw;cv.height=chh;const cx=cv.getContext("2d"),img=cx.createImageData(cw,chh),px=img.data;
+  const rgb=h=>hexRgb(h),cGap=TH.transparent?null:rgb(TH.base===TH.card?TH.grid:TH.card);
+  const chemC={};for(const g of Object.keys(GR))for(const ch of GR[g])chemC[ch]=rgb(P.g[g][0]);
+  const cId=rgb(P.id[0]),cSim=rgb(P.sim[0]),cLow=rgb(mix(TH.base,LOW,1)),cOth=rgb(mix(TH.base,MUTED,.3));
+  const gradC=Array.from({length:nC},(_,j)=>rgb(mix(LOW,ACC,.2+.8*metric[cols[j]])));
+  const colorOf=(ch,c,j)=>{if(ch==="-"||ch===".")return null;
+    if(o.mode==="chem")return m.dna?(P.dna[ch]?rgb(P.dna[ch][0]):cOth):(chemC[ch]||cOth);
+    if(o.mode==="ref")return ch===a[c]?cId:cOth;
+    if(o.mode==="grad")return gradC[j];
+    return ch===S.topc[c]?(cls[c]===2?cId:cls[c]===1?cSim:cLow):cOth};
+  for(let k=0;k<N;k++){const s=m.seqs[order[k]];for(let j=0;j<nC;j++){const col=colorOf(s[cols[j]],cols[j],j);if(!col&&!cGap)continue;const cc=col||cGap;
+    for(let dy=0;dy<ph;dy++){let p=((k*ph+dy)*cw+j*pw)*4;for(let dx=0;dx<pw;dx++,p+=4){px[p]=cc[0];px[p+1]=cc[1];px[p+2]=cc[2];px[p+3]=255}}}}
+  cx.putImageData(img,0,0);const url=cv.toDataURL("image/png");
+  const left=70,W=Math.max(left+Wd+55,700),barH=64,y0=110+barH+34,H=y0+Hd+130,out=[];
+  const T=(x,y,s,pt,col,anchor,extra="")=>out.push(`<text x="${num(x)}" y="${num(y)}" font-size="${num(pt*96/72)}" fill="${col}" text-anchor="${anchor||"middle"}" dominant-baseline="central" ${extra}>${esc(s)}</text>`);
+  const pill=(x,y,w,h,fc,rad)=>out.push(`<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" rx="${num(rad===undefined?Math.min(w,h)/2:rad)}" fill="${fc}"/>`);
+  if(!TH.transparent){for(const k of[3,2,1])out.push(`<rect x="${21-k*1.2}" y="${104+3.4-k*1.2}" width="${W-42+k*2.4}" height="${H-128+k*2.4}" rx="19" fill="${TH.shadow}" opacity="${TH.shadowOp}"/>`);out.push(`<rect x="21" y="104" width="${W-42}" height="${H-128}" rx="17" fill="${TH.card}"/>`)}
+  T(29,36,o.title,19,INK,"start",`font-weight="700"`);
+  const nId=cls.filter(v=>v===2).length,nSim=cls.filter(v=>v===1).length;let x=29;
+  const chips=[[`${N} sequences`,TH.chip],[`${m.L} columns`,TH.chip],[`${Math.round(100*nId/m.L)}% identical`,mix(TH.base,P.id[0],.35)],[`${Math.round(100*nSim/m.L)}% similar`,mix(TH.base,P.sim[0],.6)]];
+  if(S!==m)chips.push([scopeLabel(o,S,m),mix(TH.base,P.sim[0],.25)]);if(nC<m.L)chips.push([`${nC} columns shown`,TH.chip]);if(binned)chips.push(["columns down-sampled",TH.chip]);if(o.strict)chips.push(["strict · no gaps",TH.chip]);
+  for(const[lab,fc]of chips){const w=tw(lab,9.5,true)+31;pill(x,63,w,29,fc);T(x+w/2,78,lab,9.5,INK,"middle",`font-weight="700"`);x+=w+10}
+  if(o.subtitle)T(W-29,36,o.subtitle,9.5,MUTED,"end");
+  // conservation bars (<=700 bins)
+  const nb=Math.min(nC,700),bw=Wd/nb;let d="";for(let b=0;b<nb;b++){const j0=Math.floor(b*nC/nb),j1=Math.max(j0+1,Math.floor((b+1)*nC/nb));let v=0;for(let j=j0;j<j1;j++)v=Math.max(v,metric[cols[j]]);if(v>0){const h=Math.max(1,(barH-14)*v);d+=`M${num(left+b*bw)} ${num(124+barH-14)}h${num(Math.max(bw-.2,.8))}v${num(-h)}h${num(-Math.max(bw-.2,.8))}z`}}
+  out.push(`<path d="${d}" fill="${ACC}" opacity=".85"/>`);T(left-8,124+(barH-14)/2,"score",7.5,MUTED,"end");
+  // ruler
+  const step=[1,2,5,10,20,25,50,100,200,250,500,1000,2000].find(s=>nC/s<=14)||5000,ry=110+barH+16;
+  let lastX=-99;for(let j=0;j<nC;j+=1){const c=cols[j];if(((c+1)%step===0||j===0)&&left+(j+.5)*Wd/nC-lastX>40){const xx=left+(j+.5)*Wd/nC;lastX=xx;out.push(`<line x1="${num(xx)}" x2="${num(xx)}" y1="${ry+4}" y2="${ry+9}" stroke="${TH.line}"/>`);T(xx,ry-3,String(c+1),7.5,MUTED)}}
+  // image
+  out.push(`<image href="${url}" x="${left}" y="${y0}" width="${Wd}" height="${Hd}" preserveAspectRatio="none" image-rendering="pixelated" style="image-rendering:pixelated"/>`);
+  // group strip + shown markers
+  const rh=Hd/N,hasG=G.groups.length>0;
+  if(hasG){let k=0;while(k<N){const g=G.gi[order[k]];let e=k;while(e+1<N&&G.gi[order[e+1]]===g)e++;if(g>=0)out.push(`<rect x="${left-12}" y="${num(y0+k*rh)}" width="6" height="${num((e-k+1)*rh)}" rx="3" fill="${G.groups[g].color}"/>`);k=e+1}}
+  const shown=new Set(o.show);if(shown.size<=300)order.forEach((i,k)=>{if(shown.has(i)||i===r)out.push(`<path d="M${left-5} ${num(y0+(k+.5)*rh-3)}l4 3l-4 3z" fill="${i===r?ACC:MUTED}"/>`)});
+  T(left-14,y0-10,"rows",7.5,MUTED,"end");T(left+Wd/2,y0+Hd+22,`${N} sequences × ${nC} columns · ${o.order==="Tree order"?"identity order":o.order.toLowerCase()} · ▸ = shown in detail view`,8.5,MUTED);
+  // legend
+  let legend;if(o.mode==="cons")legend=[["Identical",P.id],["Similar",P.sim],["Other residue",[cOthHex(),MUTED]],["Gap",[TH.transparent?"none":TH.grid,MUTED]]];
+  else if(o.mode==="chem")legend=m.dna?"ACGT".split("").map(c=>[c,P.dna[c]]):Object.entries(P.g);else if(o.mode==="ref")legend=[["Same as reference",P.id],["Different",[cOthHex(),MUTED]]];else legend=[["low",[mix(TH.base,ACC,.2),INK]],["high conservation",[ACC,"#FFFFFF"]]];
+  function cOthHex(){return mix(TH.base,MUTED,.3)}
+  const lw=legend.reduce((s,[t])=>s+(t?tw(t,8.5,true)+29:29)+10,0);let lx=(W-lw)/2+5;const ly=y0+Hd+40;
+  for(const[lab,[fill,ink]]of legend){const w=lab?tw(lab,8.5,true)+29:29;if(fill!=="none")pill(lx,ly,w,25,fill);T(lx+w/2,ly+13,lab,8.5,ink,"middle",`font-weight="700"`);lx+=w+10}
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${num(W)}" height="${num(H)}" viewBox="0 0 ${num(W)} ${num(H)}" font-family="${FONT_UI}">${PAGE_BG()}${out.join("")}</svg>`;
+  function PAGE_BG(){return TH.page==="none"?"":`<rect width="${W}" height="${H}" fill="${TH.page}"/>`}
+  return{svg,W,H,X,geom:null,ov:{left,y0,Wd,Hd,N,nC,order,cols}}}
+
+// ================= tree-only figure =================
+function renderTreeFig(X,o){
+  const{m,P,G,tree,lay,r,pidv}=X,rows0=X.trows,{ink:INK,muted:MUTED,low:LOW,acc:ACC}=P,PAGE=TH.page;
+  const leaves=lay.leaves,n=leaves.length,big=n>100;if(big)o={...o,treeSupport:false,tipPid:false};
+  const shownSet=new Set(X.rows0),ring=k=>big&&X.rows0.length<n&&shownSet.has(k);
+  const lab=nd=>shorten(m.names[rows0[nd.leaf]],o.nameLen),labW=big?0:Math.max(...leaves.map(l=>tw(lab(l),9.5,rows0[l.leaf]===r)))+6;
+  const gcol=k=>G.gi[k]>=0?G.groups[G.gi[k]].color:null,gMem=G.groups.map((g,gi)=>({g,mem:rows0.filter(k=>G.gi[k]===gi)})).filter(x=>x.mem.length);
+  const out=[],T=(x,y,s,pt,col,anchor,extra="")=>out.push(`<text x="${num(x)}" y="${num(y)}" font-size="${num(pt*96/72)}" fill="${col}" text-anchor="${anchor||"middle"}" dominant-baseline="central" ${extra}>${esc(s)}</text>`);
+  const pill=(x,y,w,h,fc,rad,extra="")=>out.push(`<rect x="${num(x)}" y="${num(y)}" width="${num(w)}" height="${num(h)}" rx="${num(rad===undefined?Math.min(w,h)/2:rad)}" fill="${fc}" ${extra}/>`);
+  const card=(W,y,h)=>{if(TH.transparent)return;for(const k of[3,2,1])pill(21-k*1.2,y+3.4-k*1.2,W-42+k*2.4,h+k*2.4,TH.shadow,19,`opacity="${TH.shadowOp}"`);pill(21,y,W-42,h,TH.card,17)};
+  const glw=gMem.reduce((s,x)=>s+tw(x.g.name,8.5,true)+39,0),neutral=TH.neutral,bw=o.branchW,distL=T_label(tree,m);
+  const chips=[[`${n} sequences`,TH.chip],[tree.method,TH.chip]];if(big){chips.push(["names hidden (>100 leaves)",TH.chip]);if(X.rows0.length<n)chips.push([`ringed = the ${X.rows0.length} shown in MSA view`,TH.chip])}if(tree.distLabel)chips.push([tree.distLabel,TH.chip]);if(tree.boot)chips.push([`bootstrap ×${tree.boot}`,mix(TH.base,P.sim[0],.6)]);
+  let W,H,body="";const startY=150;
+  const header=Wd=>{T(29,36,o.title==="Multiple sequence alignment"?"Phylogenetic tree":o.title,19,INK,"start",`font-weight="700"`);let x=29;for(const[l,fc]of chips){const w=tw(l,9.5,true)+31;pill(x,63,w,29,fc);T(x+w/2,78,l,9.5,INK,"middle",`font-weight="700"`);x+=w+10}if(o.subtitle)T(Wd-29,36,o.subtitle,9.5,MUTED,"end")};
+  const legendAt=(Wd,y)=>{if(!gMem.length)return;T(Wd/2,y,"Groups",8.5,MUTED);let gx=(Wd-glw)/2+5;for(const{g}of gMem){const w=tw(g.name,8.5,true)+29;pill(gx,y+14,w,25,mix(g.color,TH.base,.35));T(gx+w/2,y+26.5,g.name,8.5,TH.tint(g.color),"middle",`font-weight="700"`);gx+=w+10}};
+  if(o.treeLayout==="circ"){
+    const R=Math.max(o.treeW2/2,big?Math.min(900,n*.9):0),size=2*(R+labW+70);W=Math.max(size,tw(o.title,19,true)+86,glw+86,560);const cx=W/2,cy=startY+size/2-10;H=startY+size+(gMem.length?95:50);
+    const A=i=>-Math.PI/2+2*Math.PI*(i+.5)/n,pol=(rad,ang)=>[cx+rad*Math.cos(ang),cy+rad*Math.sin(ang)],rad=nd=>14+nd.nx*(R-14);
+    leaves.forEach((l,i)=>l.ang=A(i));(function f(nd){if(nd.leaf===undefined){nd.kids.forEach(f);nd.ang=(nd.kids[0].ang+nd.kids.at(-1).ang)/2}})(tree.root);
+    const col=nd=>(o.treeColor&&G.groups.length&&nd.g>=0)?G.groups[nd.g].color:neutral;header(W);card(W,110,H-130);
+    const paths=[],dots=[];(function rec(nd){const rn=rad(nd);if(nd.kids.length){const a0=nd.kids[0].ang,a1=nd.kids.at(-1).ang,[x0,y0]=pol(rn,a0),[x1,y1]=pol(rn,a1);
+        if(Math.abs(a1-a0)>1e-6)paths.push(`<path d="M${num(x0)} ${num(y0)}A${num(rn)} ${num(rn)} 0 ${Math.abs(a1-a0)>Math.PI?1:0} ${a1>a0?1:0} ${num(x1)} ${num(y1)}" fill="none" stroke="${col(nd)}" stroke-width="${bw}" stroke-linecap="round"/>`);
+        for(const k of nd.kids){const[xa,ya]=pol(rn,k.ang),[xb,yb]=pol(rad(k),k.ang);paths.push(`<path d="M${num(xa)} ${num(ya)}L${num(xb)} ${num(yb)}" stroke="${col(k)}" stroke-width="${bw}" stroke-linecap="round"/>`);rec(k)}
+        if(nd.support!==undefined&&o.treeSupport&&nd.support>=o.supThr){const[sx,sy]=pol(rn-9,nd.ang);dots.push(`<text x="${num(sx)}" y="${num(sy)}" font-size="8.5" fill="${MUTED}" text-anchor="middle" dominant-baseline="central">${nd.support}</text>`)}
+        if(o.nodeDots&&nd!==tree.root){const[sx,sy]=pol(rn,nd.ang);dots.push(`<circle cx="${num(sx)}" cy="${num(sy)}" r="${num(bw+1.2)}" fill="${TH.card}" stroke="${col(nd)}" stroke-width="${num(bw*.8)}"/>`)}}})(tree.root);
+    out.push(...paths,...dots);
+    leaves.forEach(l=>{const k=rows0[l.leaf],[tx,ty]=pol(rad(l),l.ang),[lx,ly]=pol(R+14,l.ang),deg=l.ang*180/Math.PI,flip=Math.cos(l.ang)<0;
+      if(R+14-rad(l)>8){const[ex,ey]=pol(R+8,l.ang);out.push(`<path d="M${num(tx)} ${num(ty)}L${num(ex)} ${num(ey)}" stroke="${TH.leader}" stroke-dasharray="1 3"/>`)}
+      const dr=big?Math.max(.9,Math.min(3.6,Math.PI*R/n*.8)):3.6;if(o.treeDots)out.push(`<circle cx="${num(tx)}" cy="${num(ty)}" r="${num(dr)}" fill="${gcol(k)||ACC}" stroke="${TH.card}" stroke-width="${big?.3:1.2}"><title>${esc(m.names[k])}</title></circle>`);
+      if(ring(k))out.push(`<circle cx="${num(tx)}" cy="${num(ty)}" r="${num(dr+2.2)}" fill="none" stroke="${ACC}" stroke-width="1.3"/>`);
+      if(!big)out.push(`<text transform="translate(${num(lx)} ${num(ly)}) rotate(${num(flip?deg+180:deg)})" font-size="${num(9.5*96/72)}" fill="${INK}" text-anchor="${flip?"end":"start"}" dominant-baseline="central" ${k===r?'font-weight="700"':""}>${esc(lab(l))}</text>`)});
+    out.push(treeScaleBar(lay,o,P,60,H-(gMem.length?118:70),(R-14),tree.distLabel?"subst./site":"units"));legendAt(W,H-75);
+  }else{
+    const x0=60,Wt=o.treeW2,sp=big?Math.min(o.tipSp,Math.max(2.5,1800/n)):o.tipSp,labX=x0+Wt+26,barX=labX+labW+16,barW=88;W=Math.max(barX+(o.tipPid?barW+54:30)+30,tw(o.title,19,true)+86,glw+86,560);H=startY+n*sp+(gMem.length?135:90);
+    header(W);card(W,110,H-130);
+    const res=drawRectTree(tree.root,lay,o,P,G,{x0,w:Wt,bw,neutral,yOf:nd=>startY+leaves.indexOf(nd)*sp+sp/2});out.push(res.svg);
+    for(const t of res.tips){const nd=t.node,k=rows0[nd.leaf],y=t.y;
+      if(labX-14>t.x+8)out.push(`<line x1="${num(t.x+7)}" x2="${num(labX-8)}" y1="${num(y)}" y2="${num(y)}" stroke="${TH.leader}" stroke-dasharray="1 3"/>`);
+      if(o.treeDots)out.push(`<circle cx="${num(t.x)}" cy="${num(y)}" r="${num(Math.min(4.2,sp*.17+1))}" fill="${gcol(k)||ACC}" stroke="${TH.card}" stroke-width="1.2"><title>${esc(m.names[k])} · ${Math.round(pidv[k])}% identity to reference</title></circle>`);
+      if(ring(k))out.push(`<circle cx="${num(t.x)}" cy="${num(y)}" r="${num(Math.min(4.2,sp*.17+1)+2)}" fill="none" stroke="${ACC}" stroke-width="1.3"/>`);
+      if(!big)T(labX,y,lab(nd),9.5,INK,"start",k===r?'font-weight="700"':"");
+      if(o.tipPid){pill(barX,y-4,barW,8,LOW,4);const v=k===r?100:pidv[k];pill(barX,y-4,Math.max(8,barW*v/100),8,mix(ACC,TH.base,.15),4);T(barX+barW+8,y,Math.round(v)+"%",8,MUTED,"start")}}
+    if(o.tipPid)T(barX,startY-4,"% identity to reference",7.5,MUTED,"start");
+    out.push(treeScaleBar(lay,o,P,x0,H-(gMem.length?112:68),Wt*.9,tree.distLabel?"subst./site":"units"));legendAt(W,H-70)}
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${num(W)}" height="${num(H)}" viewBox="0 0 ${num(W)} ${num(H)}" font-family="${FONT_UI}">${PAGE==="none"?"":`<rect width="${W}" height="${H}" fill="${PAGE}"/>`}${out.join("")}</svg>`;
+  return{svg,W,H,X,geom:null}}
+function T_label(){return""}
+// ================= UI =================
+const setStatus=(t,ok)=>{const s=$("status");s.className="st "+(ok?"ok":"err");s.textContent=t};
+const setMsg=t=>{$("msg").textContent=t||""};
+function loadText(text,demo){let m;try{m=parseMSA(text);if(m.N>MAX_SEQ)throw new Error(`This alignment has ${m.N.toLocaleString()} sequences. This viewer handles up to ${MAX_SEQ.toLocaleString()} sequences (trees: up to ${MAX_TREE.toLocaleString()}; detailed residue view: up to 150,000 residues on screen).`)}catch(e){setStatus("⚠ "+e.message,false);return false}
+  MSA=m;TCACHE.clear();SCACHE.clear();PDBCACHE.clear();SEL={col:null,row:null};setStatus(`✓ ${m.N} sequences × ${m.L} columns (${m.dna?"nucleotide":"protein"})`,true);
+  $("ref").innerHTML=m.names.map((n,i)=>`<option value="${i}">${i+1}. ${esc(n)}</option>`).join("");
+  $("seqs").innerHTML=m.names.map((n,i)=>`<label><input type="checkbox" value="${i}" checked><span>${esc(n)}</span></label>`).join("");
+  $("c0").value=1;$("c1").value=m.L;
+  if(demo){$("ss").value="helix 12-22; strand 26-31; helix 70-90; strand 135-142";$("dom").value="N-term 1-40; Catalytic 70-110; C-term 130-170";$("marks").value="15, 74-75, 137";
+    $("groups").value="Vertebrates: Hsap, Mmus, Xtro, Drer\nInvertebrates: Dmel, Cele\nPlants: Atha\nFungi: Scer, Spom\nBacteria: Ecol, Bsub";$("autoGroup").value="none"}
+  if(m.N>40)$("perLine").value=100;
+  FORCE=false;LASTSEL=null;let big="";
+  if(m.N>MAX_DETAIL){document.querySelectorAll("#seqs input").forEach(x=>x.checked=+x.value<MAX_DETAIL);$("treeScope").value="all";$("treeLayout").value="circ";AUTO_CIRC=true;VIEW="ov";document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v==="ov"));
+    big=`Large alignment: the MSA views show the first ${MAX_DETAIL} of ${m.N} sequences; statistics use all ${m.N}. The Overview tab shows everything.`}
+  else{if(AUTO_CIRC){$("treeLayout").value="rect";AUTO_CIRC=false}if(VIEW==="ov"){VIEW="msa";document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v==="msa"))}}
+  $("hideGappy").value=100;{let gap=0;for(let c=0;c<m.L;c++)if(m.occ[c]<.05)gap++;if(m.L>600&&gap>.15*m.L){$("hideGappy").value=95;big+=` ${gap} of ${m.L} columns are >95% gaps and are hidden (Columns & filters › Hide columns with gaps).`}}
+  $("bigHint").textContent=big;
+  if(m.N>MAX_DETAIL&&!demo)showNotice(m.N);
+  document.querySelectorAll("#seqs input").forEach(x=>x.onchange=schedule);draw();return true}
+let timer=null;function schedule(){clearTimeout(timer);timer=setTimeout(draw,isBig()?300:60)}
+function refreshDynamic(){if(!MSA)return;const o=readOpts(),P=PAL[o.palette],G=parseGroups(o.groups,o.autoGroup,MSA,P);
+  const fill=(id,opts,keep)=>{const el=$(id),cur=el.value;el.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join("");if([...el.options].some(x=>x.value===cur))el.value=cur;else if(keep)el.value=keep};
+  fill("colFilter",[["all","all columns"],["ident","identical"],["cons","identical or similar"],["var","variable (not identical)"],["diffref","different from reference"],["gs","group-specific (any)"],...G.groups.map(g=>["g:"+g.name,"specific to "+g.name])]);
+  fill("statsScope",[["file","all sequences in the file"],["shown","only the shown sequences"],...G.groups.map(g=>["g:"+g.name,"group: "+g.name])]);
+  fill("varSeq",[["__all","all sequences (summary)"],...MSA.names.map((n,i)=>[String(i),n])]);
+  const pe=$("pdbChain");if(!PDB)pe.innerHTML=""}
+const busy=t=>{const b=$("busy");if(t){$("busyT").textContent=t;b.style.display="flex"}else b.style.display="none"};
+const isBig=()=>MSA&&(MSA.N>150||MSA.N*MSA.L>400000);
+function draw(){if(!MSA)return;if(isBig()){busy("Drawing "+MSA.N+" sequences…");setTimeout(()=>{try{doDraw()}finally{busy()}},40)}else doDraw()}
+function doDraw(){if(!MSA)return;try{refreshDynamic();{const sk=[...document.querySelectorAll("#seqs input:checked")].map(x=>x.value).join(",")+"|"+$("treeScope").value+"|"+VIEW;if(sk!==LASTSEL){if(LASTSEL!==null&&LASTSEL.split("|")[0]!==sk.split("|")[0])FORCE=false;LASTSEL=sk}}const o=readOpts();FONT_UI=FONTS.ui[$("fontUi").value];FONT_LET=FONTS.let[$("fontLet").value];
+    const t0=performance.now();LAST=render(MSA,o);LAST.o=o;setMsg("");$("out").innerHTML=`<div id="stage" class="${o.bg==="none"?"transp":""}">${LAST.svg}</div>`;applyZoom();applySel();
+    const X=LAST.X,T=X.tree,notes=[];if(T){if(T.bootNote)notes.push(T.bootNote);if(T.missing.length)notes.push(`${T.missing.length} shown sequence(s) are not in the Newick tree`);if(T.extra.length)notes.push(`${T.extra.length} Newick leaf name(s) not matched`);if(T.noLen)notes.push("tree has no branch lengths; drawn as cladogram")}
+    if(X.srchErr)notes.push(X.srchErr);$("treeStatus").textContent=notes.join(" · ");updateHits(X);updateVariants();updatePdbUI();if(X.srchErr)setMsg(X.srchErr)}
+  catch(e){if(e.need){showNeed(e.need);return}setMsg("⚠ "+e.message);console.error(e)}}
+function showNotice(N){$("noticeBody").innerHTML=`<p style="margin:0 0 8px">This file has <b>${N.toLocaleString()}</b> sequences.</p><ul style="margin:0 0 6px;padding-left:18px"><li>The <b>MSA</b> and <b>MSA + Tree</b> views show only <b>${MAX_DETAIL}</b> sequences at a time (you can choose which ones under Sequences). Drawing more is possible on request, but slow.</li><li>Conservation scores, consensus, identity and all other statistics are calculated on <b>all ${N.toLocaleString()}</b> sequences.</li><li>For the whole alignment at a glance use the <b>Overview</b> tab.</li><li>The <b>Tree</b> tab builds the tree from all sequences by default (circular, names hidden above 100 leaves). You can switch it to the selected sequences only under Phylogenetic tree.</li></ul>`;$("notice").style.display="flex"}
+function showNeed(nd){LAST=null;const secD=Math.max(2,Math.round(nd.cells*1.7e-5)),secT=Math.max(2,Math.round(2.6e-9*nd.tree**3+nd.tree*.004));let items=[];
+  if(nd.detail)items.push(`draw <b>${nd.detail.toLocaleString()}</b> sequences in the detailed view (roughly ${secD} s, and every later change takes about as long)`);
+  if(nd.tree)items.push(`build a tree of <b>${nd.tree.toLocaleString()}</b> sequences (roughly ${secT} s)`);
+  $("out").innerHTML=`<div class="needbox"><h3>This will take a while</h3><p>You are about to ${items.join(" and ")}. The page may be unresponsive meanwhile.</p><p>For a quick look at the whole alignment use the <b>Overview</b> tab. The MSA views are meant for up to ${MAX_DETAIL} sequences at a time; conservation scores, consensus and other statistics are always computed on the full file.</p><div class="row"><button class="p" id="needGo">Draw anyway</button>${nd.detail?`<button id="needTop">Show first ${MAX_DETAIL} sequences instead</button>`:""}<button id="needOv">Go to Overview</button></div></div>`;
+  $("needGo").onclick=()=>{FORCE=true;draw()};if($("needTop"))$("needTop").onclick=()=>{$("topNv").value=MAX_DETAIL;$("topN").click()};$("needOv").onclick=()=>setView("ov")}
+function applyZoom(){const z=$("zoom").value/100;$("zoom_v").textContent=Math.round(z*100)+"%";const s=document.querySelector("#stage svg");if(s&&LAST){s.setAttribute("width",LAST.W*z);s.setAttribute("height",LAST.H*z)}}
+// ---- search panel
+function updateHits(X){const el=$("hits"),st=$("sStatus");if(!X.o.sPat.trim()){el.style.display="none";st.textContent="";return}
+  const hs=X.hits,seqs=new Set(hs.map(h=>h.k)).size;st.textContent=`${hs.length} match${hs.length===1?"":"es"} in ${seqs} sequence${seqs===1?"":"s"}`;el.style.display=hs.length?"block":"none";
+  el.innerHTML=hs.slice(0,60).map((h,i)=>`<div data-i="${i}">${esc(X.m.names[h.k])} ${h.start}–${h.end} ${esc(h.text)}</div>`).join("")+(hs.length>60?`<div class="hint">… ${hs.length-60} more</div>`:"");
+  el.querySelectorAll("div[data-i]").forEach(d=>d.onclick=()=>{const h=hs[+d.dataset.i];if(!LAST||!LAST.geom)return;const g=LAST.geom,ci=LAST.X.cols.indexOf(h.cols[0]);if(ci<0)return;const b=Math.floor(ci/g.per),z=$("zoom").value/100;$("main").scrollTo({top:Math.max(0,(g.ySeq+b*g.block-30)*z),behavior:"smooth"})})}
+// ---- variants panel
+function updateVariants(){if(!MSA)return;const m=MSA,r=+$("ref").value||0,sel=$("varSeq").value||"__all";let lines=[];
+  if(sel==="__all"){for(let k=0;k<m.N;k++){if(k===r)continue;const v=variantsOf(m,r,k),s=v.filter(x=>x.type==="sub").length,d=v.filter(x=>x.type==="del").length,i=v.filter(x=>x.type==="ins").length;lines.push(`${m.names[k]}\t${s} subs, ${d} del, ${i} ins`)}}
+  else{const k=+sel,v=variantsOf(m,r,k);lines.push(`${m.names[k]} vs ${m.names[r]} (reference numbering): ${v.length} variants`,v.map(x=>x.label).join(", "))}
+  $("varOut").value=lines.join("\n")}
+function variantsCSV(){const m=MSA,r=+$("ref").value||0,sel=$("varSeq").value||"__all",ks=sel==="__all"?[...Array(m.N).keys()].filter(k=>k!==r):[+sel],L=[["sequence","type","ref_position","ref","alt","label"]];
+  for(const k of ks)for(const x of variantsOf(m,r,k))L.push([JSON.stringify(m.names[k]),x.type,x.pos,x.ref,x.alt,x.label]);return L.map(a=>a.join(",")).join("\n")}
+// ---- PDB panel
+function updatePdbUI(){const s=$("pdbStatus");if(!PDB){s.textContent="No structure loaded.";return}const X=LAST&&LAST.X;if(!X||!X.pa){s.textContent="Structure loaded, but it could not be mapped to the reference.";return}
+  const pa=X.pa;s.textContent=`Chain ${pa.chain}: ${pa.nres} residues, ${(100*pa.ident).toFixed(0)}% identical to the reference (mapped by alignment). SS from ${pa.source}.${pa.ligands.length?" Ligands: "+pa.ligands.join(", ")+".":" No ligands found."}`;
+  if(pa.ident<.5)s.textContent+=" ⚠ Low identity: check the chain/reference."}
+function loadPDB(text){let p;try{p=parsePDB(text)}catch(e){setMsg("⚠ PDB: "+e.message);return}if(!p.chains.length){setMsg("⚠ No protein chains found in that PDB file.");return}
+  PDB=p;PDB._text=text;PDBCACHE.clear();$("pdbChain").innerHTML=p.chains.map(c=>`<option>${c.id}</option>`).join("");$("burial").checked=true;draw()}
+// ---- inspector + tooltip
+function hit(ev){if(!LAST||!LAST.geom)return null;const svg=document.querySelector("#stage svg");if(!svg)return null;const rc=svg.getBoundingClientRect(),sx=LAST.W/rc.width,x=(ev.clientX-rc.left)*sx,y=(ev.clientY-rc.top)*sx,g=LAST.geom;
+  if(y<g.ySeq)return null;const b=Math.floor((y-g.ySeq)/g.block);if(b<0||b>=g.blocks.length)return null;const yy=y-(g.ySeq+b*g.block)-g.rowsOff,bc=g.blocks[b],j=Math.floor((x-g.left)/g.cell);
+  const ri=yy>=0?Math.floor(yy/g.row):-1;const colOk=j>=0&&j<bc.length,rowOk=ri>=0&&ri<g.nseq;
+  if(colOk&&(rowOk||yy<0))return{col:bc[colOk?j:0],row:rowOk?g.rows[ri]:null};if(rowOk&&x<g.left&&x>g.left-g.labelRight+g.left-200)return{col:null,row:g.rows[ri]};return null}
+function ovHit(ev){if(!LAST||!LAST.ov)return null;const im=document.querySelector("#stage image");if(!im)return null;const rc=im.getBoundingClientRect(),o=LAST.ov,fx=(ev.clientX-rc.left)/rc.width,fy=(ev.clientY-rc.top)/rc.height;if(fx<0||fx>=1||fy<0||fy>=1)return null;return{row:o.order[Math.floor(fy*o.N)],col:o.cols[Math.floor(fx*o.nC)]}}
+$("out").addEventListener("mousemove",ev=>{const t=$("tip"),oh=ovHit(ev);if(oh){const m=MSA,ch=m.seqs[oh.row][oh.col];t.textContent=`${m.names[oh.row]} · ${ch==="-"?"gap":ch} · col ${oh.col+1}`;t.style.display="block";t.style.left=ev.clientX+14+"px";t.style.top=ev.clientY+14+"px";return}
+  const h=hit(ev);if(!h||!MSA){t.style.display="none";return}const m=MSA,r=LAST.o.ref,c=h.col;let s="";
+  if(c!==null){const rn=refNums(m,r),rp=m.seqs[r][c]!=="-"?`${m.seqs[r][c]}${rn[c]}`:"ref gap";s=`col ${c+1} · ${rp}`;if(h.row!==null)s=`${m.names[h.row]} · ${m.seqs[h.row][c]} · `+s}else s=m.names[h.row];
+  t.textContent=s;t.style.display="block";t.style.left=ev.clientX+14+"px";t.style.top=ev.clientY+14+"px"});
+$("out").addEventListener("mouseleave",()=>$("tip").style.display="none");
+$("out").addEventListener("click",ev=>{const h=hit(ev);if(!h)return;SEL={col:h.col,row:h.row};applySel();showInspector()});
+function applySel(){const old=document.getElementById("selOverlay");if(old)old.remove();if(!LAST||!LAST.geom||SEL.col===null&&SEL.row===null)return;const svg=document.querySelector("#stage svg");if(!svg)return;const g=LAST.geom,acc=LAST.X.P.acc;let s="";
+  g.blocks.forEach((bc,b)=>{const y0=g.ySeq+b*g.block+g.rowsOff;if(SEL.col!==null){const j=bc.indexOf(SEL.col);if(j>=0)s+=`<rect x="${g.left+j*g.cell}" y="${y0-3}" width="${g.cell}" height="${g.nseq*g.row+6}" rx="6" fill="${acc}" fill-opacity=".10" stroke="${acc}" stroke-width="1.6"/>`}
+    if(SEL.row!==null){const ri=g.rows.indexOf(SEL.row);if(ri>=0)s+=`<rect x="${g.left-2}" y="${y0+ri*g.row}" width="${bc.length*g.cell+4}" height="${g.row}" rx="6" fill="none" stroke="${acc}" stroke-opacity=".6" stroke-width="1.2" stroke-dasharray="4 3"/>`}});
+  svg.insertAdjacentHTML("beforeend",`<g id="selOverlay" pointer-events="none">${s}</g>`)}
+function showInspector(){const m=MSA,X=LAST.X,o=LAST.o,P=X.P,r=o.ref,rn=refNums(m,r);let h="";const{col:c,row:k}=SEL;
+  if(c!==null){const S=X.S,tot=Array.from(S.C[c]).reduce((a,b)=>a+b,0),items=[...S.C[c].keys()].map(i=>[i<S.K?S.alpha[i]:"X",S.C[c][i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),gaps=m.N-m.n[c]; // composition from stats scope
+    const cl=X.cls[c];h+=`<h3>Column ${c+1}${m.seqs[r][c]!=="-"?` · reference ${m.seqs[r][c]}${rn[c]}`:" · reference gap"}</h3>`;
+    h+=`<div class="sub">${["not conserved","similar","identical"][cl]} · identity ${(S.ident[c]*100).toFixed(0)}% · BLOSUM mean ${S.n[c]>1?S.sim[c].toFixed(2):"–"} · ${S.bits[c].toFixed(2)} bits · ${(S.occ[c]*100).toFixed(0)}% occupied${X.gspec.any[c]?" · group-specific":""}</div>`;
+    h+=items.slice(0,10).map(([a,n])=>{const g=Object.keys(GR).find(g=>GR[g].includes(a)),col=S.dna?(DNAC[a]||["#ccc"])[0]:(g?P.g[g][0]:"#ccc");return`<div class="bar"><b>${a}</b><i style="width:${Math.max(3,150*n/tot)}px;background:${col}"></i><span>${n} · ${(100*n/tot).toFixed(0)}%</span></div>`}).join("");
+    if(gaps)h+=`<div class="sub">${gaps} gap${gaps>1?"s":""}</div>`;
+    if(X.G.groups.length){h+=`<div class="sub" style="margin-top:6px">By group</div>`;for(const g of X.G.groups.map((g,gi)=>({g,gi}))){const mem=X.rows0.filter(q=>X.G.gi[q]===g.gi);if(!mem.length)continue;const cnt=new Map();let n=0;for(const q of mem){const ch=m.seqs[q][c];if(ch!=="-"){n++;cnt.set(ch,(cnt.get(ch)||0)+1)}}const top=[...cnt].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,q])=>`${a} ${Math.round(100*q/n)}%`).join(", ");
+        h+=`<div class="bar"><i style="width:10px;background:${g.g.color}"></i><span><b style="font-family:inherit;width:auto">${esc(g.g.name)}</b>: ${top||"gaps only"}</span></div>`}}}
+  if(k!==null){const pid=identTo(m,k===r?r:k),ids=identTo(m,k),ln=[...m.seqs[k]].filter(x=>x!=="-").length;h+=`<h3 style="margin-top:10px">${esc(m.names[k])}${c!==null?` · ${m.seqs[k][c]}`:""}</h3><div class="sub">${ln} residues · ${Math.round(100*(m.L-ln)/m.L)}% gaps · ${Math.round(identTo(m,r)[k])}% identity to reference</div>`;
+    const order=[...Array(m.N).keys()].filter(q=>q!==k).sort((a,b)=>ids[b]-ids[a]).slice(0,8);h+=`<div class="sub" style="margin-top:4px">Closest sequences</div>`+order.map(q=>`<div class="bar"><i style="width:${Math.max(3,1.4*ids[q])}px;background:${P.acc}"></i><span>${esc(shorten(m.names[q],22))} · ${ids[q].toFixed(0)}%</span></div>`).join("")}
+  $("inspectBody").innerHTML=h;$("inspect").style.display="block"}
+// ---- exports
+function download(name,blob){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+function svgForExport(){const mm=+$("widthMM").value;if(!LAST)return null;if(mm>0)return LAST.svg.replace(/^<svg ([^>]*?)width="[^"]*" height="[^"]*"/,`<svg $1width="${mm}mm" height="${num(mm*LAST.H/LAST.W)}mm"`);return LAST.svg}
+function pngBlob(cb){const mm=+$("widthMM").value,pxW=mm>0?mm/25.4*(+$("dpi").value):LAST.W*(+$("scale").value),sc=pxW/LAST.W,img=new Image(),url=URL.createObjectURL(new Blob([LAST.svg],{type:"image/svg+xml"}));
+  img.onload=()=>{const c=document.createElement("canvas");c.width=Math.round(LAST.W*sc);c.height=Math.round(LAST.H*sc);if(c.width*c.height>2.2e8){setMsg("⚠ PNG too large for the browser; lower the scale or dpi.");return}const x=c.getContext("2d");x.scale(sc,sc);x.drawImage(img,0,0,LAST.W,LAST.H);URL.revokeObjectURL(url);c.toBlob(cb,"image/png")};img.src=url}
+const fname=()=>({msa:"msa_figure",tree:"tree_figure",both:"msa_with_tree",ov:"msa_overview"}[VIEW]);
+function csv(){const m=MSA,o=LAST.o,rn=refNums(m,o.ref),X=LAST.X,S=X.S,L=[["alignment_col","ref_position","ref_residue","occupancy","identity","blosum_mean","bits","class","consensus","group_specific"]];
+  for(let c=0;c<m.L;c++)L.push([c+1,m.seqs[o.ref][c]!=="-"?rn[c]:"",m.seqs[o.ref][c],S.occ[c].toFixed(3),S.ident[c].toFixed(3),S.n[c]>1?S.sim[c].toFixed(2):"",S.bits[c].toFixed(2),["none","similar","identical"][X.cls[c]],S.n[c]?S.topc[c]:"-",X.gspec.any[c]?1:0]);return L.map(r=>r.join(",")).join("\n")}
+function newick(){if(!LAST||!LAST.X.tree)return null;const X=LAST.X;return toNewick(X.tree.root,X.trows.map(k=>MSA.names[k]))}
+// ---- settings
+const SKIP=new Set(["file","paste","pdbFile","nwkFile","setFile","varSeq","varOut","pdbChain"]);
+function saveSettings(){const s={v:2,controls:{}};document.querySelectorAll("#side input,#side select,#side textarea").forEach(el=>{if(!el.id||SKIP.has(el.id)||el.closest("#seqs"))return;s.controls[el.id]=el.type==="checkbox"?el.checked:el.value});
+  s.show=[...document.querySelectorAll("#seqs input")].filter(x=>x.checked).map(x=>+x.value);s.view=VIEW;
+  if($("setData").checked&&MSA)s.data={fasta:MSA.names.map((n,i)=>`>${n}\n${MSA.seqs[i]}`).join("\n"),pdb:PDB&&PDB._text.length<3e6?PDB._text:null,pdbChain:$("pdbChain").value};
+  download("msa_viewer_settings.json",new Blob([JSON.stringify(s,null,1)],{type:"application/json"}))}
+function loadSettings(txt){let s;try{s=JSON.parse(txt)}catch(e){setMsg("⚠ Not a valid settings file");return}
+  if(s.data){if(!loadText(s.data.fasta,false))return;if(s.data.pdb)loadPDB(s.data.pdb)}
+  const apply=()=>{for(const[id,v]of Object.entries(s.controls||{})){const el=$(id);if(!el)continue;if(el.type==="checkbox")el.checked=v;else el.value=v;const vl=$(id+"_v");if(vl)vl.textContent=el.value}};
+  apply();refreshDynamic();apply();if(s.data&&s.data.pdbChain&&PDB)$("pdbChain").value=s.data.pdbChain;
+  if(s.show&&MSA)document.querySelectorAll("#seqs input").forEach(x=>x.checked=s.show.includes(+x.value));
+  if(s.view)setView(s.view);else draw()}
+function setView(v){VIEW=v;document.querySelectorAll("#viewSeg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));draw()}
+// ---- wiring
+$("palette").innerHTML=Object.keys(PAL).map(k=>`<option>${k}</option>`).join("");
+$("palette").onchange=()=>{const p=PAL[$("palette").value];$("cId").value=p.id[0];$("cSim").value=p.sim[0];$("cAcc").value=p.acc;schedule()};
+document.querySelectorAll("#side input,#side select,#side textarea").forEach(el=>{if(["file","paste","pdbFile","nwkFile","setFile"].includes(el.id)||el.id==="varOut")return;
+  el.addEventListener(el.tagName==="TEXTAREA"||el.type==="text"||el.type==="number"?"input":"change",()=>{const v=$(el.id+"_v");if(v)v.textContent=el.value;schedule()});
+  if(el.type==="range")el.addEventListener("input",()=>{const v=$(el.id+"_v");if(v)v.textContent=el.value;schedule()});const v=$(el.id+"_v");if(v)v.textContent=el.value});
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;busy("Reading "+f.name+"…");f.text().then(t=>{busy("Parsing alignment…");setTimeout(()=>{try{loadText(t,false)}finally{busy()}},40)}).catch(err=>{busy();setStatus("⚠ "+err.message,false)});e.target.value=""};
+$("pdbFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(loadPDB)};$("pdbClear").onclick=()=>{PDB=null;PDBCACHE.clear();$("pdbChain").innerHTML="";$("burial").checked=false;draw()};
+$("nwkFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{$("nwk").value=t.trim();$("treeSrc").value="newick";draw()})};
+$("setFile").onchange=e=>{const f=e.target.files[0];if(f)f.text().then(loadSettings)};
+$("saveSet").onclick=saveSettings;$("loadSet").onclick=()=>$("setFile").click();
+$("demo").onclick=()=>loadText(DEMO,true);$("loadPaste").onclick=()=>loadText($("paste").value,false);
+const vis=()=>[...document.querySelectorAll("#seqs label")].filter(l=>l.style.display!=="none").map(l=>l.querySelector("input"));
+$("noticeOk").onclick=()=>$("notice").style.display="none";
+$("treeScope").onchange=schedule;
+$("allOn").onclick=()=>{vis().forEach(x=>x.checked=true);draw()};$("allOff").onclick=()=>{vis().forEach(x=>x.checked=false);draw()};
+$("topN").onclick=()=>{const n=Math.max(2,+$("topNv").value||40);document.querySelectorAll("#seqs input").forEach(x=>x.checked=+x.value<n);draw()};
+$("seqFilter").oninput=()=>{const q=$("seqFilter").value.trim().toLowerCase();document.querySelectorAll("#seqs label").forEach(l=>l.style.display=!q||l.textContent.toLowerCase().includes(q)?"":"none")};
+$("zoom").oninput=applyZoom;document.querySelectorAll("#viewSeg button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+$("dSVG").onclick=()=>LAST&&download(fname()+".svg",new Blob([svgForExport()],{type:"image/svg+xml"}));
+$("dPNG").onclick=()=>LAST&&pngBlob(b=>download(fname()+".png",b));
+$("dCSV").onclick=()=>LAST&&download("msa_columns.csv",new Blob([csv()],{type:"text/csv"}));
+$("dVar").onclick=()=>MSA&&download("variants.csv",new Blob([variantsCSV()],{type:"text/csv"}));
+$("dNwk").onclick=()=>{const t=newick();if(t)download("tree.nwk",new Blob([t],{type:"text/plain"}));else setMsg("⚠ Build a tree first (set view to Tree or MSA + Tree).")};
+$("varSeq").onchange=updateVariants;
+$("out").innerHTML=`<div class="empty"><b>Load an alignment to begin</b><br>Upload a file, paste one, or press <i>Load demo</i> in the panel.</div>`;
+window.addEventListener("dragover",e=>e.preventDefault());window.addEventListener("drop",e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)f.text().then(t=>loadText(t,false))});
+if(location.hash==="#demo")loadText(DEMO,true);
+
+</script></body></html>
