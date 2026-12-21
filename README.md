@@ -8,7 +8,7 @@ Or download and open `index.html` in a browser, drop in an aligned FASTA / Clust
 
 > **Status: beta (v0.1).** The browser viewer is feature-complete and tested. A Colab notebook version is planned (see [Roadmap](#roadmap)). Bug reports and feature requests are welcome.
 
-<p align="center"><img src="docs/img/msa-with-tree.png" alt="MSA with phylogenetic tree" width="900"></p>
+<p align="center"><img src="docs/img/msa_tree.png" alt="MSA with phylogenetic tree" width="900"></p>
 
 ## Features
 
