@@ -1,0 +1,124 @@
+<div id="side">
+<h1>MSA viewer</h1><div class="hint">Aligned FASTA · Clustal · Stockholm. Everything runs in your browser; nothing is uploaded.</div>
+<details open><summary><h2>1 · Data</h2></summary>
+<div class="row"><input type="file" id="file" style="display:none"><button class="p" onclick="file.click()">Upload file</button><button id="demo">Load demo</button></div>
+<textarea id="paste" placeholder="…or paste an aligned alignment here"></textarea>
+<div class="row"><button id="loadPaste">Load pasted text</button></div><div class="hint">Limits: up to 5,000 sequences · MSA views show 100 sequences at a time (more on request) · trees up to 2,000.</div><div id="status" class="st"></div></details>
+<details><summary><h2>2 · Sequences</h2></summary>
+<label><span>Reference</span><select id="ref"></select></label>
+<label><span>Order rows</span><select id="order"><option>Identity to reference</option><option>Tree order</option><option>Input order</option><option>Name (A–Z)</option></select></label>
+<label class="chk"><input type="checkbox" id="refFirst" checked><span>Show reference first</span></label>
+<label><span>Max name length (0 = full)</span><input type="number" id="nameLen" value="0" min="0" max="80"></label>
+<div class="hint">Show sequences</div><input type="text" id="seqFilter" placeholder="filter names…" style="width:100%;margin:3px 0"><div id="seqs"></div>
+<div class="row"><button id="allOn">All</button><button id="allOff">None</button></div>
+<div class="row" style="align-items:center"><span style="font-size:13px">Show first</span><input type="number" id="topNv" value="100" min="2" style="width:72px"><span style="font-size:13px">sequences</span><button class="p" id="topN">Apply</button></div><div class="hint" id="bigHint"></div></details>
+<details><summary><h2>3 · Columns &amp; filters</h2></summary>
+<label><span>From column</span><input type="number" id="c0" value="1" min="1"></label><label><span>To column</span><input type="number" id="c1" value="9999" min="1"></label>
+<label><span>Hide columns with gaps &gt; %</span><input type="number" id="hideGappy" value="100" min="0" max="100"></label>
+<label class="chk"><input type="checkbox" id="hideRefGaps"><span>Hide columns where reference has a gap</span></label>
+<label><span>Show only columns that are</span><select id="colFilter"><option value="all">all columns</option><option value="ident">identical</option><option value="cons">identical or similar</option><option value="var">variable (not identical)</option><option value="diffref">different from reference</option><option value="gs">group-specific (any)</option></select></label>
+<label><span>…plus context columns each side</span><input type="number" id="ctx" value="0" min="0" max="20"></label>
+<label><span>Numbering</span><select id="numbering"><option value="reference">reference residues</option><option value="alignment">alignment columns</option></select></label>
+<label><span>Number every</span><input type="number" id="tick" value="10" min="1" max="100"></label>
+<label><span>Columns per line</span><input type="range" id="perLine" min="20" max="200" step="10" value="60"><b class="val" id="perLine_v"></b></label>
+<label><span>Cell size</span><input type="range" id="cell" min="12" max="34" step="1" value="18"><b class="val" id="cell_v"></b></label></details>
+<details open><summary><h2>4 · Colours</h2></summary>
+<label><span>Colour mode</span><select id="mode"><option value="cons">Conservation (identical / similar)</option><option value="chem">Chemistry (per residue)</option><option value="ref">Identity to reference</option><option value="grad">Conservation gradient</option></select></label>
+<label><span>Palette</span><select id="palette"></select></label>
+<label><span>Background</span><select id="bg"><option value="soft">soft</option><option value="white">plain (white / black)</option><option value="none">transparent</option></select></label>
+<label><span>Figure theme</span><select id="theme"><option value="light">light</option><option value="dark">dark</option></select></label>
+<label><span>Identical ≥ fraction</span><input type="range" id="idThr" min="0.5" max="1" step="0.01" value="1"><b class="val" id="idThr_v"></b></label>
+<label><span>Similar: BLOSUM ≥</span><input type="range" id="simThr" min="-1" max="3" step="0.1" value="1"><b class="val" id="simThr_v"></b></label>
+<label><span>Conservation rule</span><select id="classMode"><option value="blosum">Threshold (identity / BLOSUM62)</option><option value="clustal">Clustal-style groups (* : .)</option></select></label>
+<label class="chk"><input type="checkbox" id="strict"><span>Strict: any gap breaks conservation</span></label>
+<label class="chk"><input type="checkbox" id="symRow"><span>Clustal symbol row (* : .) under blocks</span></label>
+<label><span>Min. non-gap fraction</span><input type="range" id="minOcc" min="0" max="1" step="0.05" value="0.5"><b class="val" id="minOcc_v"></b></label>
+<label><span>Score</span><select id="metric"><option value="id">Identity</option><option value="sim">Similarity (BLOSUM62)</option><option value="bits">Information (bits)</option></select></label>
+<label class="chk"><input type="checkbox" id="scaleOcc" checked><span>Scale score by occupancy</span></label>
+<label class="chk"><input type="checkbox" id="useCustom"><span>Custom colours:</span></label>
+<div class="row">identical <input type="color" id="cId" value="#E8647F"> similar <input type="color" id="cSim" value="#F8C3CF"> accent <input type="color" id="cAcc" value="#E8647F"></div></details>
+<details><summary><h2>5 · Residues</h2></summary>
+<label class="chk"><input type="checkbox" id="letters" checked><span>Show residue letters</span></label>
+<label class="chk"><input type="checkbox" id="dots"><span>Dots for residues identical to reference</span></label>
+<label><span>Tile roundness</span><input type="range" id="round" min="0" max="0.5" step="0.05" value="0.35"><b class="val" id="round_v"></b></label>
+<label><span>Gaps</span><select id="gapStyle"><option value="dash">dash</option><option value="blank">blank</option></select></label>
+<label class="chk"><input type="checkbox" id="frames" checked><span>Outline blocks of conserved columns</span></label>
+<label class="chk"><input type="checkbox" id="dim" checked><span>Dim non-conserved letters</span></label></details>
+<details open><summary><h2>6 · Tracks</h2></summary>
+<div class="hint">Overview curve, bars, logo, property tracks and consensus are calculated from the sequences chosen under “Statistics computed from” (Groups &amp; statistics; default: all sequences in the file), not only the rows drawn. The figure header states which.</div>
+<label class="chk"><input type="checkbox" id="overview" checked><span>Overview curve + class band</span></label>
+<label class="chk"><input type="checkbox" id="bar" checked><span>Conservation bars</span></label>
+<label class="chk"><input type="checkbox" id="logo"><span>Sequence logo</span></label>
+<label class="chk"><input type="checkbox" id="hydro"><span>Hydrophobicity (Kyte–Doolittle)</span></label>
+<label class="chk"><input type="checkbox" id="charge"><span>Net charge</span></label>
+<label class="chk"><input type="checkbox" id="gapsTrk"><span>Gap fraction</span></label>
+<label class="chk"><input type="checkbox" id="burial"><span>Burial (from PDB)</span></label>
+<label><span>Smoothing window (property tracks)</span><input type="range" id="hydroWin" min="1" max="15" step="2" value="1"><b class="val" id="hydroWin_v"></b></label>
+<label class="chk"><input type="checkbox" id="cons" checked><span>Consensus row</span></label>
+<label class="chk"><input type="checkbox" id="groupCons"><span>Per-group consensus rows</span></label>
+<label class="chk"><input type="checkbox" id="pid" checked><span>% identity to reference</span></label>
+<label class="chk"><input type="checkbox" id="lenCol"><span>Length and gap % per sequence</span></label></details>
+<details><summary><h2>7 · Annotations &amp; structure</h2></summary>
+<div class="hint">Secondary structure (reference numbering) e.g. <code>helix 12-22; strand 26-31</code> or a DSSP string</div><textarea id="ss"></textarea>
+<div class="hint">Domains / motifs e.g. <code>N-term 1-40; Core 70-110 #7FB5E6</code></div><textarea id="dom"></textarea>
+<div class="hint">Mark positions e.g. <code>15, 74-75, 137</code></div><textarea id="marks" style="min-height:40px"></textarea>
+<div class="hint"><b>Structure (PDB file)</b> gives secondary structure, ligand contacts and burial.</div>
+<div class="row"><input type="file" id="pdbFile" style="display:none"><button onclick="pdbFile.click()">Load PDB…</button><button id="pdbClear">Clear</button></div>
+<div id="pdbStatus" class="st hint">No structure loaded.</div>
+<label><span>Chain</span><select id="pdbChain"></select></label>
+<label class="chk"><input type="checkbox" id="pdbSS" checked><span>Use structure secondary structure</span></label>
+<label class="chk"><input type="checkbox" id="pdbContacts" checked><span>Mark ligand-contact residues</span></label>
+<label><span>Contact distance (Å)</span><input type="number" id="pdbDist" value="4.5" min="2" max="10" step="0.5"></label></details>
+<details><summary><h2>8 · Groups &amp; statistics</h2></summary>
+<div class="hint">One group per line: <code>Name: pattern1, pattern2 #hex</code>. Patterns match sequence names (text or <code>/regex/</code>).</div><textarea id="groups"></textarea>
+<label><span>…or group automatically by</span><select id="autoGroup"><option value="none">none</option><option value="prefix">name prefix (before _ | space)</option><option value="suffix">name suffix (after last _ | space)</option></select></label>
+<label><span>Statistics computed from</span><select id="statsScope"><option value="file">all sequences in the file</option><option value="shown">only the shown sequences</option></select></label>
+<label><span>Group-conserved ≥ fraction</span><input type="range" id="specThr" min="0.6" max="1" step="0.01" value="0.9"><b class="val" id="specThr_v"></b></label>
+<label class="chk"><input type="checkbox" id="specMark"><span>Mark group-specific columns (◆)</span></label></details>
+<details><summary><h2>9 · Phylogenetic tree</h2></summary>
+<div class="hint">Choose what to show and export with <b>MSA / Tree / MSA + Tree</b> at the top of the preview.</div>
+<label><span>Tree sequences (tree-only view)</span><select id="treeScope"><option value="all">all sequences in the file</option><option value="shown">only the shown sequences</option></select></label>
+<label><span>Tree source</span><select id="treeSrc"><option value="nj">Neighbour-joining</option><option value="upgma">UPGMA</option><option value="newick">Pasted Newick</option></select></label>
+<label><span>Distance</span><select id="treeDist"><option value="corr">corrected (Poisson / Jukes–Cantor)</option><option value="p">p-distance</option></select></label>
+<label><span>Root</span><select id="treeRoot"><option value="mid">midpoint</option><option value="ref">reference as outgroup</option></select></label>
+<label><span>Bootstrap replicates</span><select id="boot"><option>0</option><option>50</option><option>100</option><option>200</option><option>500</option></select></label>
+<div class="hint">Newick text (used when source is “Pasted Newick”)</div><textarea id="nwk" style="min-height:48px"></textarea>
+<div class="row"><input type="file" id="nwkFile" style="display:none"><button onclick="nwkFile.click()">Load Newick file…</button></div>
+<label><span>Layout</span><select id="treeLayout"><option value="rect">rectangular</option><option value="circ">circular (tree-only)</option></select></label>
+<label><span>Branch lengths</span><select id="treePhylo"><option value="phylogram">phylogram</option><option value="cladogram">cladogram</option></select></label>
+<label class="chk"><input type="checkbox" id="ladder" checked><span>Ladderize</span></label>
+<label class="chk"><input type="checkbox" id="treeColor" checked><span>Colour branches by group</span></label>
+<label class="chk"><input type="checkbox" id="treeDots" checked><span>Tip dots</span></label>
+<label class="chk"><input type="checkbox" id="nodeDots"><span>Node dots</span></label>
+<label class="chk"><input type="checkbox" id="treeSupport" checked><span>Bootstrap values</span></label>
+<label><span>Show support ≥</span><input type="number" id="supThr" value="50" min="0" max="100"></label>
+<label class="chk"><input type="checkbox" id="treeScale" checked><span>Scale bar</span></label>
+<label class="chk"><input type="checkbox" id="tipPid"><span>Identity-to-reference bars at tips (tree-only)</span></label>
+<label><span>Tree width, with MSA (px)</span><input type="range" id="treeW" min="100" max="500" step="10" value="190"><b class="val" id="treeW_v"></b></label>
+<label><span>Tree width, tree-only (px)</span><input type="range" id="treeW2" min="300" max="1400" step="20" value="700"><b class="val" id="treeW2_v"></b></label>
+<label><span>Tip spacing, tree-only (px)</span><input type="range" id="tipSp" min="14" max="44" step="1" value="26"><b class="val" id="tipSp_v"></b></label>
+<label><span>Branch width</span><input type="range" id="branchW" min="1" max="4" step="0.5" value="2"><b class="val" id="branchW_v"></b></label>
+<div class="row"><button id="dNwk">Download Newick</button></div><div id="treeStatus" class="st hint"></div></details>
+<details><summary><h2>10 · Search motifs</h2></summary>
+<label><span>Syntax</span><select id="sSyntax"><option value="re">regular expression</option><option value="prosite">PROSITE pattern</option></select></label>
+<label><span>Pattern</span><input type="text" id="sPat" placeholder="regex: G.G..GK[ST]   PROSITE: G-x-G-x(2)-G-K-[ST]"></label>
+<label><span>Search in</span><select id="sIn"><option value="all">all shown sequences</option><option value="ref">reference only</option></select></label>
+<div id="sStatus" class="st hint"></div><div id="hits" style="display:none"></div></details>
+<details><summary><h2>11 · Variants vs reference</h2></summary>
+<label><span>Sequence</span><select id="varSeq"></select></label>
+<textarea id="varOut" readonly style="min-height:110px"></textarea>
+<div class="row"><button id="dVar">Download variants CSV</button></div></details>
+<details open><summary><h2>12 · Export &amp; figure</h2></summary>
+<label><span>Title</span><input type="text" id="title" value="Multiple sequence alignment"></label>
+<label><span>Subtitle (right)</span><input type="text" id="subtitle"></label>
+<label><span>Label font</span><select id="fontUi"><option value="sans">System sans</option><option value="arial">Arial / Helvetica</option><option value="serif">Georgia (serif)</option><option value="mono">Monospace</option></select></label>
+<label><span>Residue font</span><select id="fontLet"><option value="mono">Monospace</option><option value="courier">Courier New</option><option value="arial">Arial / Helvetica</option></select></label>
+<label><span>Figure width (mm, 0 = natural)</span><input type="number" id="widthMM" value="0" min="0" max="2000"></label>
+<label><span>PNG scale (px per unit)</span><select id="scale"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+<label><span>PNG dpi (used with mm width)</span><select id="dpi"><option>150</option><option selected>300</option><option>600</option></select></label>
+<div class="row"><button class="p" id="dSVG">Download SVG</button><button class="p" id="dPNG">Download PNG</button></div>
+<div class="row"><button id="dCSV">Column table (CSV)</button><button id="saveSet">Save settings…</button><button id="loadSet">Load settings…</button><input type="file" id="setFile" style="display:none" accept=".json"></div>
+<label class="chk"><input type="checkbox" id="setData" checked><span>Include data (alignment, tree, PDB) in settings file</span></label></details>
+</div>
+<div id="main"><div id="bar"><div class="seg" id="viewSeg"><button data-v="msa" class="on">MSA</button><button data-v="tree">Tree</button><button data-v="both">MSA + Tree</button><button data-v="ov">Overview</button></div><div id="msg"></div><div class="zoom">zoom <input type="range" id="zoom" min="30" max="200" value="100" style="width:110px"><b id="zoom_v" class="val" style="width:42px">100%</b></div></div><div id="out"></div><div id="notice" style="display:none"><div style="max-width:520px;display:block"><h3 style="margin:0 0 8px">Large alignment loaded</h3><div id="noticeBody" style="font-size:13.5px;line-height:1.55"></div><div style="text-align:right;margin-top:14px"><button class="p" id="noticeOk">Got it</button></div></div></div><div id="busy" style="display:none"><div><span class="spin"></span><b id="busyT">Working…</b></div></div></div>
+<div id="inspect"><button class="x" onclick="inspect.style.display='none';SEL={col:null,row:null};applySel()">×</button><div id="inspectBody"></div></div><div id="tip"></div>
