@@ -1,8 +1,8 @@
-# Alnscape
+# soft-msa
 
 **Publication-quality multiple sequence alignment figures, in a single HTML file. No install, no server, no upload.**
 
-Open `index.html` in a browser, drop in an aligned FASTA / Clustal / Stockholm file, and get a clean, soft-coloured MSA figure with conservation tracks, a phylogenetic tree, structure annotations and one-click SVG / PNG export. Inspired by ESPript, with a modern look and an interactive interface.
+Open `index.html` in a browser, drop in an aligned FASTA / Clustal / Stockholm file, and get a clean, soft-coloured MSA figure with conservation tracks, a phylogenetic tree, structure annotations and one-click SVG / PNG export.
 
 > **Status: beta (v0.1).** The browser viewer is feature-complete and tested. A Colab notebook version is planned (see [Roadmap](#roadmap)). Bug reports and feature requests are welcome.
 
@@ -112,8 +112,6 @@ Issues and pull requests are welcome. For bug reports please include a small ali
 - Saitou & Nei (1987) neighbour-joining. *Mol Biol Evol* 4:406
 - Clustal residue similarity groups as used in the Clustal family of programs
 - Robert & Gouet (2014) ESPript/ENDscript, the inspiration for this project. *Nucleic Acids Res* 42:W320
-
-Not affiliated with ESPript, Clustal or their authors.
 
 ## License
 
